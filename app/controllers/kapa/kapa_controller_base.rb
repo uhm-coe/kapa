@@ -157,9 +157,10 @@ module Kapa::KapaControllerBase
       @current_user.save
       filter = @current_user.deserialize(:filter, :as => OpenStruct)
     else
-      session[:filter] = Rails.configuration.filter_defaults if session[:filter].nil? or params[:clear_filter].present?
-      session[:filter].update(params.require(:filter).permit!) if params[:filter].present?
-      session[:filter].update(options) if options.present?
+      #Session is serialized as JSON, so keep keys as strings to avoid duplicate keys (e.g. :key and "key").
+      session[:filter] = Rails.configuration.filter_defaults.deep_stringify_keys if session[:filter].nil? or params[:clear_filter].present?
+      session[:filter].update(params.require(:filter).permit!.to_h.stringify_keys) if params[:filter].present?
+      session[:filter].update(options.to_h.stringify_keys) if options.present?
       filter = OpenStruct.new(session[:filter])
     end  
     filter.user = @current_user
