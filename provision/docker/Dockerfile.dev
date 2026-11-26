@@ -1,0 +1,42 @@
+# Development image for the kapa engine (compose.yaml). Same base as production: Ubuntu 24.04 with Ruby 3.3.14 from
+# RVM, the MySQL client, WeasyPrint with the fonts Kapa::Pdf uses, and Chromium for system tests. Matches the host
+# app's Docker image and Vagrant provisioning. Source code is mounted, not copied.
+FROM ubuntu:24.04
+
+ARG RUBY_VERSION=3.3.14
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
+
+RUN apt-get update -qq && apt-get install -y --no-install-recommends \
+      build-essential git curl ca-certificates gnupg2 dirmngr software-properties-common \
+      libmysqlclient-dev mysql-client \
+      libcurl4t64 file shared-mime-info tzdata \
+      weasyprint fonts-urw-base35 fonts-liberation libfontconfig1 libxrender1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# RVM as in the host app's Vagrant provisioning: the rael-gc PPA, autolibs 3, default alias.
+RUN add-apt-repository -y ppa:rael-gc/rvm && apt-get update -qq && apt-get install -y rvm \
+    && /usr/share/rvm/bin/rvm autolibs 3 \
+    && /usr/share/rvm/bin/rvm install ${RUBY_VERSION} \
+    && /usr/share/rvm/bin/rvm alias create default ${RUBY_VERSION} \
+    && /usr/share/rvm/bin/rvm cleanup all \
+    && rm -rf /var/lib/apt/lists/*
+
+# Chromium and chromedriver for system tests (Selenium). Ubuntu 24.04's own packages
+# are snap wrappers, which do not run in a container, so they come from the xtradeb PPA as .debs.
+RUN add-apt-repository -y ppa:xtradeb/apps && apt-get update -qq \
+    && apt-get install -y --no-install-recommends chromium chromium-driver \
+    && rm -rf /var/lib/apt/lists/*
+
+# What "rvm use default" sets, so plain (non-login) commands such as compose's find Ruby.
+ENV PATH=/usr/share/rvm/gems/ruby-${RUBY_VERSION}/bin:/usr/share/rvm/gems/ruby-${RUBY_VERSION}@global/bin:/usr/share/rvm/rubies/ruby-${RUBY_VERSION}/bin:/usr/share/rvm/bin:$PATH \
+    GEM_HOME=/usr/share/rvm/gems/ruby-${RUBY_VERSION} \
+    GEM_PATH=/usr/share/rvm/gems/ruby-${RUBY_VERSION}:/usr/share/rvm/gems/ruby-${RUBY_VERSION}@global \
+    MY_RUBY_HOME=/usr/share/rvm/rubies/ruby-${RUBY_VERSION}
+
+# The source is bind-mounted from the host, owned by another uid.
+RUN git config --system --add safe.directory '*'
+
+ENV BUNDLE_PATH=/usr/local/bundle \
+    RUBYOPT=-W0
+
+WORKDIR /app

@@ -1,0 +1,41 @@
+# Development and test environment for the kapa engine and its dummy app (test/dummy). See README.md, "Docker".
+# Ports differ from the host app's compose.yaml so both can run at once.
+name: kapa-engine
+
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: admin
+    volumes:
+      - mysql:/var/lib/mysql
+      - ./provision/docker/mysql-init.sql:/docker-entrypoint-initdb.d/mysql-init.sql:ro
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-padmin"]
+      interval: 5s
+      retries: 20
+
+  web:
+    image: kapa-engine-dev
+    build:
+      context: provision/docker
+      dockerfile: Dockerfile.dev
+    command: sh -c "rm -f test/dummy/tmp/pids/server.pid && bin/rails server -b 0.0.0.0 -p 3000"
+    environment:
+      DB_HOST: db
+    volumes:
+      - .:/app
+      - bundle:/usr/local/bundle
+    ports:
+      - "3001:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    stdin_open: true
+    tty: true
+
+volumes:
+  mysql:
+  bundle:
