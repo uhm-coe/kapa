@@ -14,7 +14,7 @@ Rails.configuration.items_per_page = 20
 Rails.configuration.items_per_page_selections = [10, 20, 30, 40, 50]
 
 # Configure bootswatch theme (Run rake tmp:cache:clear after updating this)
-Rails.configuration.theme = "cerulean"
+Rails.configuration.theme = "spacelab"
 
 # Available routes
 Rails.configuration.available_routes = %w{
@@ -43,9 +43,6 @@ Rails.configuration.filter_defaults = {
 
 # Set timezone
 Rails.configuration.time_zone = 'Hawaii'
-
-# Configure bootswatch theme (Run rake tmp:cache:clear after updating this)
-Rails.configuration.theme = "united"
 
 # Bootstrap form helpers (form-controls and labels are automatically defined for the helpers listed below)
 Rails.configuration.form_helpers = %w{
