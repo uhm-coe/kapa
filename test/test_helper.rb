@@ -1,22 +1,12 @@
-# Configure Rails Environment
 ENV["RAILS_ENV"] = "test"
 
-require File.expand_path("../../test/dummy/config/environment.rb",  __FILE__)
-ActiveRecord::Migrator.migrations_paths = [File.expand_path("../../test/dummy/db/migrate", __FILE__)]
+require_relative "../test/dummy/config/environment"
+ActiveRecord::Migrator.migrations_paths = [File.expand_path("../test/dummy/db/migrate", __dir__)]
+ActiveRecord::Migrator.migrations_paths << File.expand_path("../db/migrate", __dir__)
 require "rails/test_help"
 
-# Filter out Minitest backtrace while allowing backtrace from other libraries
-# to be shown.
+# Filter out Minitest backtrace while allowing backtrace from other libraries to be shown.
 Minitest.backtrace_filter = Minitest::BacktraceFilter.new
-
-# Load support files
-Dir["#{File.dirname(__FILE__)}/support/**/*.rb"].each { |f| require f }
-
-# Load fixtures from the engine
-#if ActiveSupport::TestCase.respond_to?(:fixture_path=)
-#  ActiveSupport::TestCase.fixture_path = File.expand_path("../fixtures", __FILE__)
-#  ActiveSupport::TestCase.fixtures :all
-#end
 
 require "authlogic/test_case"
 
@@ -25,6 +15,16 @@ Authlogic::CryptoProviders::SCrypt.max_time = 0.001
 
 class ActiveSupport::TestCase
   self.file_fixture_path = File.expand_path("fixtures/files", __dir__)
+
+  setup do
+    # Load the sample data (CSV fixtures and the admin user) inside each test's transaction.
+    # create_fixtures skips fixture sets it has cached, but the previous test's rollback removed
+    # their rows, so reset the cache first.
+    ActiveRecord::FixtureSet.reset_cache
+    load Rails.root.join("db/seeds.rb")
+  end
+
+  # parallelize(workers: :number_of_processors)  # enable once tests are isolated
 
   # Creates a local user (and its person) inside the test transaction.
   def create_user(uid: "test_admin", password: "password", role: "Admin", status: 30, category: "local")
@@ -55,11 +55,8 @@ class ActionDispatch::IntegrationTest
     user
   end
 
-  # Creates an admin user inside the test transaction and logs in.
+  # Logs in as the seeded admin user (admin/admin).
   def log_in_as_admin
-    log_in(create_user)
+    log_in(Kapa::User.find_by!(uid: "admin"), "admin")
   end
 end
-
-load "#{Kapa::Engine.root}/test/dummy/db/seeds.rb"
-
