@@ -1,7 +1,7 @@
-id,form_template_id,label,sequence,type,yml
-1,1,Name,1,text_field,
-2,1,Email,2,email_field,
-3,1,Phone,3,telephone_field,
-4,1,Preferred contact,4,select,"<%= { _ext: { choices: 'Home, Business, Mobile' } }.to_yaml %>"
-5,1,Department,5,property_select,"<%= { _ext: { property_name: 'dept' } }.to_yaml %>"
-6,1,Comment,6,text_area,
+id,form_template_id,label,name,sequence,type,yml
+1,1,Name,name,1,text_field,
+2,1,Email,email,2,email_field,
+3,1,Phone,phone,3,telephone_field,
+4,1,Preferred contact,preferred contact,4,select,"<%= { _ext: { choices: 'Home, Business, Mobile' } }.to_yaml %>"
+5,1,Department,department,5,property_select,"<%= { _ext: { property_name: 'dept' } }.to_yaml %>"
+6,1,Comment,comment,6,text_area,

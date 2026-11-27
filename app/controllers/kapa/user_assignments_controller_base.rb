@@ -14,7 +14,7 @@ module Kapa::UserAssignmentsControllerBase
     if @user_assignment.save
       flash[:notice] = "Assignment was successfully created."
     else
-      flash[:alert] = error_message_for @@user_assignment
+      flash[:alert] = error_message_for @user_assignment
     end
     redirect_to params[:return_path]
   end
@@ -29,7 +29,7 @@ module Kapa::UserAssignmentsControllerBase
     if @user_assignment.save
       flash[:notice] = "Assignment was successfully created."
     else
-      flash[:alert] = error_message_for @@user_assignment
+      flash[:alert] = error_message_for @user_assignment
     end
     redirect_to params[:return_path]
   end

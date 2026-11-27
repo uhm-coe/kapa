@@ -113,7 +113,8 @@ module Kapa::FilesControllerBase
   end
 
   def ensure_primary_dept_is_included
-    if @file.depts.exclude?(@current_user.primary_dept)
+    # create returns before building @file when no file was uploaded.
+    if @file and @file.depts.exclude?(@current_user.primary_dept)
       @file.depts = @file.depts + [@current_user.primary_dept]
       @file.save
     end

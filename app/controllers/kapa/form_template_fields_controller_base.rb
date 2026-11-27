@@ -28,10 +28,6 @@ module Kapa::FormTemplateFieldsControllerBase
 
   def destroy
     @form_template_field = Kapa::FormTemplateField.find(params[:id])
-    unless @form_template_field.form_fields.blank?
-      flash[:warning] = "Field cannot be deleted since there are associated data entries."
-      redirect_to kapa_form_template_path(:id => @form_template_field.form_template, :anchor => params[:anchor]) and return false
-    end
     unless @form_template_field.destroy
       flash[:alert] = @form_template_field.errors.full_messages.join(", ")
       redirect_to kapa_form_template_path(:id => @form_template_field.form_template, :anchor => params[:anchor]) and return false
