@@ -1,7 +1,7 @@
 # Tags for PDF layouts (Kapa::Pdf). Chrome renders the HTML without a base URL, so stylesheets and
 # images are put into the page itself instead of linked.
 module Kapa::PdfHelper
-  # A <style> with each stylesheet's compiled CSS, e.g. pdf_stylesheet_tag "kapa/kapa", "kapa/pdf".
+  # A <style> with each stylesheet's compiled CSS, e.g. pdf_stylesheet_tag "kapa/kapa", "kapa/letter".
   def pdf_stylesheet_tag(*sources)
     safe_join(sources.map { |source| content_tag(:style, pdf_asset_source("#{source}.css").html_safe) }, "\n")
   end

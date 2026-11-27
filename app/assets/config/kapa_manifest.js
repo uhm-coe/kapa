@@ -5,4 +5,4 @@
 //= link kapa/editor.css
 //= link kapa/reports.js
 //= link kapa/reports.css
-//= link kapa/pdf.css
+//= link kapa/letter.css
