@@ -22,7 +22,6 @@ Rails.application.routes.draw do
     resources :forms, &extra_actions
     resources :form_templates, &extra_actions
     resources :form_template_fields, &extra_actions
-    resources :texts, &extra_actions
     resources :contents, :except => [:new, :create, :destroy], &extra_actions
     get 'contents/preview(/:id)' => 'contents#preview', :as => :contents_preview
     resources :properties, &extra_actions

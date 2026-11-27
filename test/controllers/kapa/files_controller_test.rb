@@ -67,4 +67,49 @@ class Kapa::FilesControllerTest < ActionDispatch::IntegrationTest
     end
     assert_response :success
   end
+
+  test "create a letter from a template" do
+    content = Kapa::Content.find_by!(title: "Sample Letter")
+    assert_difference("Kapa::File.count") do
+      post kapa_files_path, params: { content_id: content.id, file: { person_id: @person.id }, return_path: kapa_person_path(@person) }
+    end
+    assert_redirected_to kapa_person_path(@person)
+    assert_equal "Letter was successfully created.", flash[:notice]
+
+    file = Kapa::File.last
+    assert_equal @person, file.person
+    assert_equal "Sample Letter.pdf", file.name
+    assert_equal "application/pdf", file.content_type
+    assert_equal "admin", file.uploaded_by
+    assert File.binread(file.data.path).start_with?("%PDF")
+  end
+
+  test "create a letter renders the person's details" do
+    content = Kapa::Content.find_by!(title: "Sample Letter")
+    html = nil
+    stub_singleton(Kapa::Pdf, :from_html, ->(source, *) { html = source; "%PDF-1.4 stub" }) do
+      post kapa_files_path, params: { content_id: content.id, file: { person_id: @person.id }, return_path: kapa_person_path(@person) }
+    end
+    assert_includes html, @person.full_name(:ordered)
+  end
+
+  test "create a letter reports a PDF error" do
+    content = Kapa::Content.find_by!(title: "Sample Letter")
+    assert_no_difference("Kapa::File.count") do
+      stub_singleton(Kapa::Pdf, :from_html, ->(*) { raise Kapa::Pdf::Error, "boom" }) do
+        post kapa_files_path, params: { content_id: content.id, file: { person_id: @person.id }, return_path: kapa_person_path(@person) }
+      end
+    end
+    assert_redirected_to kapa_person_path(@person)
+    assert_equal "Failed to generate the letter.", flash[:alert]
+  end
+
+  test "create a letter refuses an inactive template" do
+    content = Kapa::Content.find_by!(title: "Sample Letter")
+    content.update_column(:active, false)
+    assert_no_difference("Kapa::File.count") do
+      post kapa_files_path, params: { content_id: content.id, file: { person_id: @person.id }, return_path: kapa_person_path(@person) }
+    end
+    assert_response :not_found
+  end
 end

@@ -24,6 +24,13 @@ class Kapa::PersonsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, @person.last_name
   end
 
+  test "show offers active letter templates" do
+    Kapa::Content.find_by!(title: "Sample Letter").dup.tap { |c| c.title = "Old Letter"; c.active = false; c.save! }
+    get kapa_person_path(@person)
+    assert_select "#letter_dialog select[name=content_id] option", text: "Sample Letter"
+    assert_select "#letter_dialog select[name=content_id] option", text: "Old Letter", count: 0
+  end
+
   test "new" do
     get new_kapa_person_path
     assert_response :success

@@ -9,19 +9,18 @@ id,type,title,body,active,template_path
     </p>
 
     <div class=""document-date"">
-        [form_submitted_date]
+        {{ today }}
     </div>
 
     <div class=""recipient"">
-        TO: [person_name] <br>
-        [person_title] <br>
-        [person_department]
+        TO: {{ full_name }} <br>
+        {% if cur_street %}{{ cur_street }} <br>{% endif %}
+        {% if cur_city %}{{ cur_city }}, {{ cur_state }} {{ cur_postal_code }} <br>{% endif %}
+        {{ email }}
     </div>
 
     <div class=""sender"">
-        FROM: [current_user_name] <br>
-        [current_user_title] <br>
-        [current_user_department]
+        FROM: Office of Student Academic Services
     </div>
 
     <p>

@@ -63,4 +63,21 @@ class Kapa::PersonTest < ActiveSupport::TestCase
     assert Kapa::Person.new(status: "D").deleted?
     assert_not Kapa::Person.new(status: "N").verified?
   end
+
+  test "letter_locals" do
+    person = Kapa::Person.new(title: "Dr.", first_name: "Hello", last_name: "World", email_alt: "hello@example.com",
+                              cur_street: "1776 University Ave", cur_city: "Honolulu", cur_state: "HI", cur_postal_code: "96822")
+    locals = person.letter_locals
+    assert_equal "Hello World", locals[:full_name]
+    assert_equal "hello@example.com", locals[:email]
+    assert_equal "Honolulu", locals[:cur_city]
+    assert_equal Date.current.strftime("%B %d, %Y"), locals[:today]
+  end
+
+  test "letter_locals fill a letter template, HTML-escaped" do
+    person = Kapa::Person.new(first_name: "Ann & Lee", last_name: "Smith", cur_street: "1 Main St", cur_city: "Hilo", cur_state: "HI", cur_postal_code: "96720")
+    html = Kapa::Content.find_by!(title: "Sample Letter").to_html(locals: person.letter_locals)
+    assert_includes html, "Ann &amp; Lee Smith"
+    assert_includes html, "Hilo, HI 96720"
+  end
 end

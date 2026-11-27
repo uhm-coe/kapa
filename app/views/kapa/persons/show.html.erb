@@ -21,7 +21,7 @@
   <%=render :partial => "/kapa/persons/person_detail", :locals => {:uri => {:action => :show, :id => @person}} %>
 
   <div class="panel-group" id="accordion">
-    <% if read?(:kapa_files) or read?(:kapa_forms) or read?(:kapa_texts)%>
+    <% if read?(:kapa_files) or read?(:kapa_forms) %>
     <div class="panel panel-default">
       <div class="panel-heading">
         <h4 class="panel-title">
@@ -41,7 +41,7 @@
               <ul class="dropdown-menu">
                 <li><%=link_to "New File", "#", "data-toggle" => "modal", "data-target" => "#document_dialog" if create?(:kapa_files) %></li>
                 <li><%=link_to "New Form", "#", "data-toggle" => "modal", "data-target" => "#form_dialog" if create?(:kapa_forms) %></li>
-                <li><%=link_to "New Letter", "#", "data-toggle" => "modal", "data-target" => "#text_dialog" if create?(:kapa_texts) %></li>
+                <li><%=link_to "New Letter", "#", "data-toggle" => "modal", "data-target" => "#letter_dialog" if create?(:kapa_files) %></li>
               </ul>
             </div>          
           </div>
@@ -86,10 +86,11 @@
     <% end %>
   <% end %>
 
-  <%=render :layout => '/kapa/layouts/modal', :locals => {:modal_id => "text_dialog", :modal_title => "Select a template", :modal_form_id => "new_text_form"} do %>
-    <%= bootstrap_form_for :text, :url => kapa_texts_path(:return_path => url_for(:anchor => :document, :only_path => true)), :html => {:id => "new_text_form"} do |f| %>
-      <%=f.select :content_id, @contents.collect {|t| [t.title, t.id]}, {:label => "Template"} %>
-      <%=f.hidden_field :person_id, :value => @person.id %>
+  <%=render :layout => '/kapa/layouts/modal', :locals => {:modal_id => "letter_dialog", :modal_title => "Select a template", :modal_form_id => "new_letter_form"} do %>
+    <%# Generates a PDF from the template with this person's details and saves it as a file (FilesControllerBase#create_letter). %>
+    <%= bootstrap_form_for :file, :url => kapa_files_path(:return_path => url_for(:anchor => :document, :only_path => true)), :html => {:id => "new_letter_form"} do |f| %>
+      <%=select_tag :content_id, options_for_select(@contents.collect {|t| [t.title, t.id]}), :class => "form-control", :id => "letter_content_id" %>
+      <%=f.hidden_field :person_id, :value => @person.id, :id => "letter_person_id" %>
     <% end %>
   <% end %>
 

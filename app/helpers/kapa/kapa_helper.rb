@@ -116,8 +116,6 @@ module Kapa::KapaHelper
       return "File"
      elsif document.is_a? Kapa::Form
       return "Form"
-     elsif document.is_a? Kapa::Text
-      return "Letter"
      elsif document.is_a? Kapa::Exam
       return "Test"
      end
@@ -128,8 +126,6 @@ module Kapa::KapaHelper
        return kapa_file_path(options.merge(:id => document))
      elsif document.is_a? Kapa::Form
        return kapa_form_path(options.merge(:id => document))
-     elsif document.is_a? Kapa::Text
-       return kapa_text_path(options.merge(:id => document))
      elsif document.is_a? Kapa::Exam
        return kapa_exam_path(options.merge(:id => document))
      end

@@ -2,7 +2,6 @@ module Kapa::ContentBase
   extend ActiveSupport::Concern
 
   included do
-    has_many :texts
     # Types: "email" (rendered by the app's mailer) and "pdf" (letters and other generated documents).
     scope :emails, -> { where(:type => "email") }
     scope :pdfs, -> { where(:type => "pdf") }

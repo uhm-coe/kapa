@@ -8,9 +8,8 @@ module Kapa::PersonsControllerBase
     @documents = []
     @documents += @person.files.search(options)
     @documents += @person.forms.search(options)
-    @documents += @person.texts.search(options)
     @form_templates = Kapa::FormTemplate.all
-    @contents = Kapa::Content.pdfs
+    @contents = Kapa::Content.pdfs.where(:active => true).order(:title)
   end
 
   def new

@@ -6,7 +6,7 @@ class Kapa::SmokeTest < ActionDispatch::IntegrationTest
     log_in_as_admin
   end
 
-  %w[persons files forms form_templates texts contents properties users].each do |name|
+  %w[persons files forms form_templates contents properties users].each do |name|
     test "#{name} index" do
       get send("kapa_#{name}_path")
       assert_response :success

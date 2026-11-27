@@ -23,7 +23,6 @@ Rails.configuration.available_routes = %w{
   kapa_forms
   kapa_form_templates
   kapa_form_template_fields
-  kapa_texts
   kapa_contents
   kapa_users
   kapa_user_assignments

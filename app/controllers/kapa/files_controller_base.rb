@@ -52,6 +52,8 @@ module Kapa::FilesControllerBase
   end
 
   def create
+    return create_letter if params[:content_id].present?
+
     if params[:file][:data].nil?
       flash[:warning] = "No file was specified. Please select a file to upload."
       redirect_to params[:return_path] and return false
@@ -67,6 +69,28 @@ module Kapa::FilesControllerBase
     end
 
     flash[:notice] = "File was successfully uploaded."
+    redirect_to params[:return_path]
+  end
+
+  # New Document > Letter: renders a PDF template (Kapa::Content) with the person's details
+  # (Kapa::Person#letter_locals) and saves it as the person's file.
+  def create_letter
+    content = Kapa::Content.pdfs.where(:active => true).find(params[:content_id])
+    person = Kapa::Person.find(params[:file][:person_id])
+    @file = content.to_file(:locals => person.letter_locals)
+    @file.person = person
+    @file.uploaded_by = @current_user.uid
+
+    unless @file.save
+      flash[:alert] = error_message_for(@file)
+      redirect_to params[:return_path] and return false
+    end
+    flash[:notice] = "Letter was successfully created."
+    redirect_to params[:return_path]
+  rescue Kapa::Pdf::Error => e
+    logger.error "*ERROR* Letter generation error: #{e.message}"
+    @file = nil
+    flash[:alert] = "Failed to generate the letter."
     redirect_to params[:return_path]
   end
 

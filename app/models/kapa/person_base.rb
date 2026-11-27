@@ -8,7 +8,6 @@ module Kapa::PersonBase
     has_many :users
     has_many :files
     has_many :forms
-    has_many :texts
 
     validates_uniqueness_of :id_number, :allow_nil => false, :message => "is already used.", :scope => :status, :if => :verified?
     validates_presence_of :last_name, :first_name, :on => :create
@@ -34,7 +33,6 @@ module Kapa::PersonBase
   #   documents = []
   #   documents += self.files.search(options)
   #   documents += self.forms.search(options)
-  #   documents += self.texts.search(options)
   # end
 
   def full_name(option = nil)
@@ -98,6 +96,23 @@ module Kapa::PersonBase
       end
       self.save!
     end
+  end
+
+  # Variables for letter templates (New Document > Letter), e.g. {{ full_name }}. Apps can override
+  # this in their Kapa::Person to add their own: super.merge(:program => ...).
+  def letter_locals
+    {
+      :full_name => full_name(:ordered),
+      :first_name => first_name,
+      :last_name => last_name,
+      :title => title,
+      :email => email_preferred,
+      :cur_street => cur_street,
+      :cur_city => cur_city,
+      :cur_state => cur_state,
+      :cur_postal_code => cur_postal_code,
+      :today => Date.current.strftime("%B %d, %Y")
+    }
   end
 
   def email_preferred
