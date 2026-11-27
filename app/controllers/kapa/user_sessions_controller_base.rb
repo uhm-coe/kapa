@@ -35,6 +35,8 @@ module Kapa::UserSessionsControllerBase
 
   def destroy
     @current_user.serialize!(:filter, {}) if Rails.configuration.try(:filter_save)
+    @current_user_session.destroy
+    reset_session
     flash[:info] = "You are successfully logged out."
     if Kapa::Cas.defined?
       redirect_to Kapa::Cas.logout_url(new_kapa_user_session_url), allow_other_host: true and return
