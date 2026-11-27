@@ -80,7 +80,7 @@ module Kapa::KapaControllerBase
     @current_user.user_timestamps.create(:method => request.method,
                                          :path => request.path,
                                          :remote_ip => request.remote_ip,
-                                         :agent => request.env['HTTP_USER_AGENT'].downcase) if @current_user
+                                         :agent => request.env['HTTP_USER_AGENT'].to_s.downcase) if @current_user
   end
 
   def redirect_to(options = {}, response_status = {})

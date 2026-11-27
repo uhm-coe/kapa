@@ -1,9 +1,10 @@
 GIT
   remote: https://github.com/uhm-coe/rails-csv-fixtures.git
-  revision: 1c2fb60770131543ed013f4b783795aa88ee16b7
-  branch: master
+  revision: 4a6d7f9b5f3dc666ee5c026d8d51aac689173a2d
+  branch: rails8.1
   specs:
     rails-csv-fixtures (0.0.3)
+      csv
       rails (>= 3.2)
 
 PATH

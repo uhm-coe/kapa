@@ -39,6 +39,17 @@ module Kapa::PropertiesControllerBase
     redirect_to kapa_property_path(:id => @property, :anchor => params[:anchor])
   end
 
+  def destroy
+    @property = Kapa::Property.find params[:id]
+
+    unless @property.destroy
+      flash[:alert] = error_message_for(@property)
+      redirect_to kapa_property_path(:id => @property), :status => :see_other and return false
+    end
+    flash[:notice] = "System property was successfully deleted."
+    redirect_to kapa_properties_path, :status => :see_other
+  end
+
   def index
     @filter = filter
     @modal = true if @filter.name.blank?
