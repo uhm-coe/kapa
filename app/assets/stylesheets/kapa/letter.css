@@ -17,7 +17,7 @@ p {
 }
 .document-date {
   margin: 20px 0;
-  text-align: center;
+  text-align: right;
 }
 .recipient {
 }
@@ -39,6 +39,22 @@ p {
 
 .footer {
   color: #aaa;
+  margin-top: 40px;
+}
+
+/* The Bootstrap grid classes the layout uses; Bootstrap itself isn't loaded in PDFs. */
+.row {
+  display: flex;
+  align-items: flex-end;
+}
+.col-xs-6 {
+  flex: 1;
+}
+.text-right {
+  text-align: right;
+}
+
+.signature {
   margin-top: 40px;
 }
 

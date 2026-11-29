@@ -169,6 +169,45 @@ Use the `kapa:cp` generator to copy engine files into your app:
 rails g kapa:cp views/kapa/layouts/kapa.html.erb
 ```
 
+## Development
+
+The engine is developed and tested against the dummy app in `test/dummy`. Tests are Minitest integration, controller, and model tests and need a MySQL database.
+
+### Docker
+
+`compose.yaml` runs MySQL and a development container with Ruby, WeasyPrint, and Chromium. Its ports (3001 for the app, 3307 for MySQL) differ from a host app's, so both can run at once.
+
+Set up once (installs gems, copies `test/dummy/config/database.yml`, creates the databases):
+
+```
+docker compose build
+docker compose run --rm web test/dummy/bin/setup
+```
+
+Run the tests:
+
+```
+docker compose run --rm web bin/rails test
+```
+
+Run one file or one test by line number:
+
+```
+docker compose run --rm web bin/rails test test/controllers/kapa/forms_controller_test.rb
+docker compose run --rm web bin/rails test test/controllers/kapa/forms_controller_test.rb:14
+```
+
+Start the dummy app at `http://localhost:3001` with `docker compose up`, and log in with `admin` / `admin`.
+
+### Without Docker
+
+With Ruby and MySQL installed locally and a MySQL user `admin` / `admin`, run the same commands without the `docker compose run --rm web` prefix:
+
+```
+test/dummy/bin/setup
+bin/rails test
+```
+
 ## License
 
 Licensed under the GNU GPL v3.
