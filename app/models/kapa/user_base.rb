@@ -22,6 +22,7 @@ module Kapa::UserBase
     after_save :update_person
 
     acts_as_authentic do |c|
+      c.raise_on_model_setup_error = true
       c.login_field = :uid
       c.crypto_provider = ::Authlogic::CryptoProviders::SCrypt
       c.crypted_password_field = :hashed_password
