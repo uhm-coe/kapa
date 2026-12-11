@@ -1,4 +1,4 @@
-# Copy to database.yml (bin/setup does this). DB_HOST is set by compose.yaml; the Vagrant VM uses localhost.
+# DB_HOST is set by compose.yaml; the Vagrant VM uses localhost. Set DATABASE_URL to use a different database.
 default: &default
   adapter: mysql2
   encoding: utf8mb4

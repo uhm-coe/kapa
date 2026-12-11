@@ -220,7 +220,9 @@ The engine is developed and tested against the dummy app in `test/dummy`. Tests 
 
 `compose.yaml` runs MySQL and a development container with Ruby, WeasyPrint, and Chromium. Its ports (3001 for the app, 3307 for MySQL) differ from a host app's, so both can run at once.
 
-Set up once (installs gems, copies `test/dummy/config/database.yml`, creates the databases):
+The dummy app's `test/dummy/config/database.yml` is checked in: it connects as `admin` / `admin` to `DB_HOST` (set to `db` by `compose.yaml`, `localhost` otherwise). To use a different database, set `DATABASE_URL` (for example `mysql2://user:password@host/kapa_dummy_test`) rather than editing the file.
+
+Set up once (installs gems, creates the databases):
 
 ```
 docker compose build

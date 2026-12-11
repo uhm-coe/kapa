@@ -6,10 +6,6 @@ test/dummy/log
 test/dummy/tmp
 test/dummy/public/assets/*
 
-#Do not commit the master.key!
-test/dummy/config/master.key
-test/dummy/config/*.yml
-
 #Generic files to ignore
 *~
 *.DS_Store
