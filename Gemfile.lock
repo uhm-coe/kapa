@@ -20,6 +20,7 @@ PATH
       mysql2
       net-ldap
       rails (~> 8.1)
+      rubyzip (~> 2.4)
       sass-rails
       scrypt
       sprockets (~> 4.2)
@@ -279,6 +280,7 @@ GEM
       io-console (~> 0.5)
     request_store (1.7.0)
       rack (>= 1.4)
+    rubyzip (2.4.1)
     sass-rails (6.0.0)
       sassc-rails (~> 2.1, >= 2.1.1)
     sassc (2.4.0)

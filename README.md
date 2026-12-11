@@ -114,6 +114,49 @@ With LDAP configured, `Kapa::Person.lookup(key)` searches the local database fir
 
 To authenticate users via LDAP, set `category: "ldap"` on the `User` record. Local password authentication remains available by setting `category: "local"`.
 
+### PII Detection
+
+KAPA can check files for personal information, such as Social Security Numbers, with [Presidio](https://github.com/data-privacy-stack/presidio), and make redacted copies. Everything runs on the server: text and images never leave it, and results hold counts and page numbers, never the matched values. Detection is pattern-based and can be wrong both ways, so treat a result as "may contain".
+
+- `Kapa::FileTextExtractor.prepare(path, content_type, tmpdir:)` returns `{:text => ...}` (PDF text layer, Word/Excel/PowerPoint/ODF, plain text), `{:images => [paths]}` (images, and PDFs with scanned pages, rendered into `tmpdir`), or `nil` (not supported or unreadable).
+- `Kapa::PiiDetector.scan(input)` takes that input and returns `{:count, :max_score, :entities => {"US_SSN" => 2}, :pages, :ocr, :ocr_confidence, :low_quality}`. Images are OCRed with Tesseract. `low_quality` means the OCR could not read the file reliably, so "nothing found" should not be trusted. Raises `Kapa::PiiDetector::Unavailable` when the scan cannot run.
+- `Kapa::PiiRedactor.redact(path, content_type, tmpdir:)` writes a copy to `tmpdir` with the hits blacked out (PDFs become image-only PDFs; images keep their type) or replaced (plain text), and returns `{:count, :pages, :path, :content_type, :extension}`. Raises `Unsupported` or `TooLarge` for files it does not handle.
+
+**Scanning uploads** (on with `Rails.configuration.pii_scan_enabled = true`, off by default):
+
+- After an upload, the app calls `Kapa::ScanFileForPiiJob.queue(file, notifications_email: ...)` with the address that should hear about a hit (for example the program's contact). The admin upload (`Kapa::FilesController#create`), a replaced file and `Kapa::ScanPendingFilesJob` pass none, so theirs go to `pii_scan_fallback_email`. The job (`perform_later`) records the result in the file's `status`, a `file_status` property code (`PI` possible SSN, `NR` needs review, `NF` none detected, `RV` reviewed, `RD` redacted, `UN` not scanned, `ER` scan failed), and in `ssn_scan` (count, pages, ...), and emails `notifications_email` (or `pii_scan_fallback_email`) on a hit. It never changes the file. `Kapa::File#status_desc`, `#ssn_scan` and `#ssn_flagged?` read the result, and `Kapa::File.search` filters by `filter.file_status`.
+- `Kapa::ScanPendingFilesJob` catches up files with no scan or a failed one; run it from the app's nightly cron (`runner "Kapa::ScanPendingFilesJob.perform_now"`).
+- In the admin, flagged files get a badge (`kapa/files/_pii_badge`) on the files list, the person page and the file page, which also explains the flag (`_pii_flag`). `PUT /kapa/files/:id/reviewed` marks a flagged file reviewed (update permission). `GET /kapa/files/:id/redacted` sends a redacted copy made during the request (read permission; `_redacted_button`); nothing is stored and the original is unchanged. Replacing a file's data keeps its title and queues a re-scan; a clean one marks it Redacted.
+- The jobs inherit the app's `ApplicationJob`. The app adds the `file_status` property rows, and registers the `file_ssn_detected` email in its content registry (variables: `student_name`, `file_name`, `person_id`, `file_id`, `match_count`, `pages`, `scan_note`, `uploaded_by`). Without that email, scans still run but nobody is notified.
+
+Requirements on the server (see `provision/docker/Dockerfile.dev`):
+
+```
+sudo apt install poppler-utils tesseract-ocr python3-venv libgl1
+sudo python3 -m venv /opt/presidio
+sudo /opt/presidio/bin/pip install presidio-analyzer==2.2.366 presidio-anonymizer==2.2.366 presidio-image-redactor==0.0.62 pytesseract==0.3.13 pillow==13.0.0
+sudo /opt/presidio/bin/pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+```
+
+Settings (all optional):
+
+```ruby
+Rails.configuration.pii_python = "/opt/presidio/bin/python"
+Rails.configuration.pii_entities = "US_SSN"             # Presidio entity types, comma separated
+Rails.configuration.pii_score_threshold = 0.4           # minimum score for a hit (scan)
+Rails.configuration.pii_redact_score_threshold = 0.3    # redaction: lower, an extra box is better than a miss
+Rails.configuration.pii_redact_max_pages = 15           # longer PDFs are redacted by hand
+Rails.configuration.pii_scan_enabled = true                                # scans and redacted copies (default: off)
+Rails.configuration.pii_uploader_names = {"student" => "the student"}       # how the email names these uploaded_by values (default: the value itself)
+Rails.configuration.pii_scan_fallback_email = "help@example.edu"            # gets the email when no notifications_email is given, and every email on beta (default: none)
+Rails.configuration.pii_scan_since = Date.new(2026, 12, 1)                  # the sweep skips older files (default: none, so it backfills)
+Rails.configuration.pii_sweep_limit = 200                                   # files per sweep run
+```
+
+The thresholds were tuned for `US_SSN` (a labeled bare 9-digit number scores 0.4, an unlabeled one 0.05). When adding entity types (for example `US_DRIVER_LICENSE`, `US_BANK_NUMBER`), add fixtures for them and re-tune.
+
+**Tests and tuning.** The tests in `test/lib/kapa` use the documents in `test/fixtures/files`, which hold only fake numbers. They are made by `generate.py` there, with an `expected.yml` of expected results; the tests that run Presidio are skipped when it is not installed. `python3 test/fixtures/files/generate.py --samples` also writes a larger, uncommitted tuning set to `tmp/pii_samples`, and `bin/rails runner test/fixtures/files/evaluate.rb` prints misses, false alarms and scan time for both sets.
+
 ## Customization
 
 KAPA is designed to be extended, not forked. All controllers, models, and views can be overridden in your application without touching the engine source.

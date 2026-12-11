@@ -12,7 +12,10 @@
     </div>
     <%#=button_to_link("Cancel", nil, "data-close" => true, :icon => "glyphicon-ban-circle") %>
     <%=button_to_link("Download", kapa_file_path(:id => @file, :format => :file), :icon => "glyphicon-download") %>
+    <%=render "kapa/files/redacted_button", :file => @file %>
   </div>
+
+  <%=render "kapa/files/pii_flag", :file => @file %>
 
   <hr/>
 

@@ -1,0 +1,16 @@
+<%# Why a file is flagged by the PII scan (Kapa::ScanFileForPiiJob), with Mark reviewed for users who can update. %>
+<% if file.ssn_flagged? %>
+<div class="alert alert-danger" style="margin-top: 15px">
+  <% if file.status == "PI" %>
+    An automated check found <%=pluralize(file.ssn_scan[:count], "possible Social Security Number") %>
+    <%="on page(s) #{Array(file.ssn_scan[:pages]).join(", ")}" if file.ssn_scan[:pages].present? %>.
+    It can be wrong both ways: check the whole file<%=" (the scan was of poor quality, so there may be more)" if file.ssn_scan[:low_quality] %>.
+  <% else %>
+    The automated check could not read this file reliably (a poor scan or photo). Check it by hand.
+  <% end %>
+  <% if update? %>
+    <%=button_to "Mark reviewed", kapa_file_reviewed_path(:id => file), :method => :put, :form_class => "pull-right",
+                 :class => "btn btn-default btn-xs", "data-confirm" => "Mark this file as reviewed? Use this when the file needs no redaction (for example, a false alarm)." %>
+  <% end %>
+</div>
+<% end %>

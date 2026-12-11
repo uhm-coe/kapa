@@ -1,0 +1,27 @@
+<%# Download redacted version (Kapa::FilesControllerBase#redacted), when PII detection is on and the file's type can
+    be redacted. Shown for every such file, not only flagged ones, because the scan can miss. %>
+<% if Kapa::PiiDetector.enabled? && Kapa::PiiRedactor.supported?(file.data_content_type) %>
+  <% content_for(:head) do %>
+    <script type="text/javascript">
+      // rails-ujs shows "Generating..." while the copy is made. The page does not reload after a download, so the
+      // server sets the redaction_done cookie to this click's token, and the button is re-enabled when it appears.
+      jQuery(document).ready(function($) {
+        $("#redacted_link").on("click", function() {
+          var link = this, token = String(Date.now());
+          link.href = link.href.replace(/([?&])download_token=[^&]*&?/, "$1").replace(/[?&]$/, "") +
+                      (link.href.indexOf("?") < 0 ? "?" : "&") + "download_token=" + token;
+          var timer = setInterval(function() {
+            if (document.cookie.indexOf("redaction_done=" + token) >= 0) {
+              clearInterval(timer);
+              document.cookie = "redaction_done=; path=/; max-age=0";
+              Rails.enableElement(link);
+            }
+          }, 500);
+        });
+      });
+    </script>
+  <% end %>
+  <%=button_to_link("Download redacted version", kapa_file_redacted_path(:id => file), :icon => "glyphicon-eye-close", :id => "redacted_link",
+                    "data-confirm" => "Presidio will black out possible Social Security Numbers in a copy of this file. It can miss some. Check every page before using the copy.",
+                    "data-disable-with" => "Generating, this can take up to a minute...") %>
+<% end %>

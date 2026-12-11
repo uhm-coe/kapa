@@ -1,0 +1,8 @@
+<%# PII scan flag for a file (Kapa::ScanFileForPiiJob): Possible SSN (PI) or a poor scan (NR). %>
+<% if file.is_a?(Kapa::File) && file.ssn_flagged? %>
+  <% pages = Array(file.ssn_scan[:pages]) %>
+  <span class="label <%=file.status == "PI" ? "label-danger" : "label-default" %>" data-toggle="tooltip"
+        title="Automated check. It may miss things or flag harmless numbers.">
+    <%=file.status == "PI" ? "Possible PI" : "Could not fully scan" %>
+  </span>
+<% end %>

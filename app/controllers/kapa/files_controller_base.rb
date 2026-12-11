@@ -3,6 +3,9 @@ module Kapa::FilesControllerBase
 
   included do
     after_action :ensure_primary_dept_is_included, :only => [:create, :update]
+    # validate_permission only covers the standard actions.
+    before_action -> { require_permission(:read?) }, :only => :redacted
+    before_action -> { require_permission(:update?) }, :only => :reviewed
   end
 
   def index
@@ -36,13 +39,18 @@ module Kapa::FilesControllerBase
     @person = @file.person
     @file.attributes = file_param
     @file.update_serialized_attributes!(:_ext, params[:file_ext]) if params[:file_ext].present?
-    if params[:file][:data]
-      @file.name = @file.data_file_name.humanize
+    replacing = params[:file][:data].present?
+    if replacing
+      # Replace file: keep the title, and reset the PII scan; the new file is scanned again (if PII detection is on).
+      @file.name = params[:file][:name].presence || @file.name_was
       @file.uploaded_by = @current_user.uid
       @file.dept = @current_user.primary_dept
+      @file.status = nil
+      @file.serialize(:ssn_scan, {})
     end
 
     if @file.save
+      Kapa::ScanFileForPiiJob.queue(@file, :replaced => true) if replacing
       flash[:notice] = "Document was successfully updated."
     else
       flash[:alert] = error_message_for(@file)
@@ -67,6 +75,7 @@ module Kapa::FilesControllerBase
       logger.error "*ERROR* File upload error: #{@file.inspect}"
       redirect_to params[:return_path] and return false
     end
+    Kapa::ScanFileForPiiJob.queue(@file)
 
     flash[:notice] = "File was successfully uploaded."
     redirect_to params[:return_path]
@@ -146,5 +155,62 @@ module Kapa::FilesControllerBase
 
   def file_param
     params.require(:file).permit(:person_id, :attachable_id, :attachable_type, :data, :name, :lock, :note, :public, :dept, :depts => [])
+  end
+
+  # Mark reviewed: staff checked a flagged file (PI, NR) and it needs no redaction (e.g. a false alarm).
+  def reviewed
+    @file = Kapa::File.find(params[:id])
+    if @file.ssn_flagged?
+      @file.update_serialized_attributes(:ssn_scan, :reviewed_by => @current_user.uid, :reviewed_at => Time.now)
+      @file.update_columns(:status => "RV", Rails.configuration.serialize_field => @file[Rails.configuration.serialize_field])
+      flash[:notice] = "The file was marked as reviewed."
+    end
+    redirect_to kapa_file_path(:id => @file)
+  end
+
+  # Download redacted version: Presidio blacks out possible PII in a copy made during this request
+  # (Kapa::PiiRedactor). The copy is sent to the browser and deleted with the temp directory; nothing is
+  # stored and the original is unchanged.
+  def redacted
+    @file = Kapa::File.find(params[:id])
+    unless Kapa::PiiDetector.enabled?
+      flash[:alert] = "PII detection is turned off."
+      redirect_to kapa_file_path(:id => @file) and return
+    end
+    Dir.mktmpdir("ssn_redact") do |tmp|
+      result = Kapa::PiiRedactor.redact(@file.data.path, @file.data_content_type, :tmpdir => tmp)
+      if result[:count] == 0
+        flash[:alert] = "Presidio found nothing to redact. Check the file and redact it by hand if needed."
+        redirect_to kapa_file_path(:id => @file) and return
+      end
+      logger.info "File #{@file.id} redacted copy downloaded by user #{@current_user.id} (#{result[:count]} areas)"
+      # Tells the file page the download arrived, so it can re-enable its button.
+      cookies[:redaction_done] = {:value => params[:download_token].to_s[/\A\d{1,20}\z/], :path => "/"} if params[:download_token]
+      # send_data reads the copy now, before the temp directory is deleted (send_file would stream it later).
+      send_data ::File.binread(result[:path]), :filename => redacted_name(@file, result[:extension]),
+                :type => result[:content_type], :disposition => "attachment"
+    end
+  rescue Kapa::PiiRedactor::Unsupported, Kapa::PiiRedactor::TooLarge => e
+    flash[:alert] = e.message
+    redirect_to kapa_file_path(:id => @file)
+  rescue Kapa::PiiDetector::Unavailable => e
+    logger.error "Redaction failed for file #{@file.id}: #{e.message}"
+    flash[:alert] = "Redaction failed. Redact the file by hand."
+    redirect_to kapa_file_path(:id => @file)
+  end
+
+  private
+
+  def require_permission(permission)
+    unless send(permission)
+      flash[:alert] = "You do not have a #{permission.to_s.delete("?")} permission on #{kapa_controller_name}."
+      redirect_to(kapa_error_path)
+    end
+  end
+
+  # transcript.pdf -> transcript_redacted.pdf; a GIF's copy is a PNG.
+  def redacted_name(file, extension)
+    name = file.name.to_s.presence || file.data_file_name.to_s
+    "#{name.delete_suffix(::File.extname(name))}_redacted#{extension}"
   end
 end

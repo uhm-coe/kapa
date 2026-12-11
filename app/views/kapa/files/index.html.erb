@@ -3,6 +3,7 @@
   <%=render :layout => '/kapa/layouts/modal', :locals => {:modal_id => "filter_dialog", :modal_title => "Search", :modal_form_id => "filter_form"} do %>
     <%=bootstrap_form_for(:filter, :url => kapa_files_path, :html => {:method => :get, :id => "filter_form"}) do |f| %>
       <%=f.text_field :name, :label => "File Name" %>
+      <%=f.property_select :file_status, {:name => :file_status, :label => "Status", :include_blank => true} if Kapa::PiiDetector.enabled? %>
       <%=f.select :per_page, Rails.configuration.items_per_page_selections %>
     <% end %>
   <% end %>
@@ -40,7 +41,7 @@
         <td><%=link_to abbr(file.person.full_name), kapa_person_path(:id => file.person) if file.person %></td>
         <td><%=format_date file.updated_at %></td>
         <td><%=file.depts_desc %></td>
-        <td><%=file.status_desc %></td>
+        <td><%=file.ssn_flagged? ? render("kapa/files/pii_badge", :file => file) : file.status_desc %></td>
         <td class="right"><%=button_to_link "", {:action => :show, :id => file}, :icon => "glyphicon-chevron-right", :class => "btn-default btn-xs pull-right", :target => "_blank"%></td>
       </tr>
     <% end %>

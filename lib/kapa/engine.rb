@@ -1,4 +1,6 @@
-Gem.loaded_specs['kapa'].runtime_dependencies.each {|d| require d.name} if Gem.loaded_specs['kapa']
+# Gems whose library name differs from the gem name.
+REQUIRE_NAMES = {"rubyzip" => "zip"}
+Gem.loaded_specs['kapa'].runtime_dependencies.each {|d| require REQUIRE_NAMES.fetch(d.name, d.name)} if Gem.loaded_specs['kapa']
 
 module Kapa
   class Engine < Rails::Engine

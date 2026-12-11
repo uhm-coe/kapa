@@ -38,4 +38,32 @@ class Kapa::FileTest < ActiveSupport::TestCase
     assert_equal "File", file.document_type
     assert_equal "Sample", file.document_title
   end
+
+  test "status_desc reads the file_status property" do
+    assert_equal "Possible SSN", Kapa::File.new(status: "PI").status_desc
+    assert_equal "Reviewed", Kapa::File.new(status: "RV").status_desc
+  end
+
+  test "ssn_flagged? for possible SSN and needs review only" do
+    assert Kapa::File.new(status: "PI").ssn_flagged?
+    assert Kapa::File.new(status: "NR").ssn_flagged?
+    %w[NF RV RD UN ER].push(nil).each { |status| assert_not Kapa::File.new(status: status).ssn_flagged? }
+  end
+
+  test "ssn_scan holds the last scan" do
+    file = Kapa::File.create!(name: "Sample", data: file_fixture("sample.pdf").open)
+    assert_equal({}, file.ssn_scan)
+    file.update_serialized_attributes!(:ssn_scan, count: 2, pages: [1, 3])
+    assert_equal [1, 3], file.reload.ssn_scan[:pages]
+  end
+
+  test "search filters by file_status" do
+    flagged = Kapa::File.create!(name: "Flagged", status: "PI", data: file_fixture("sample.pdf").open)
+    clean = Kapa::File.create!(name: "Clean", status: "NF", data: file_fixture("sample.pdf").open)
+    user = Kapa::User.find_by!(uid: "admin")
+    found = Kapa::File.search(filter: {user: user, file_status: "PI"})
+    assert_includes found, flagged
+    assert_not_includes found, clean
+    assert_includes Kapa::File.search(filter: {user: user, file_status: ""}), clean
+  end
 end

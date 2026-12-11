@@ -30,4 +30,5 @@ Gem::Specification.new do |s|
   s.add_dependency 'uglifier'
   s.add_dependency 'liquid'
   s.add_dependency 'csv'
+  s.add_dependency 'rubyzip', '~> 2.4'  # Kapa::FileTextExtractor (.docx/.xlsx/.odt)
 end

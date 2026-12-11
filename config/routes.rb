@@ -18,6 +18,9 @@ Rails.application.routes.draw do
     get 'persons/lookup(/:id)' => 'persons#lookup', :as => :persons_lookup
     get 'persons/sync(/:id)' => 'persons#sync', :as => :persons_sync
     resources :persons, &extra_actions
+    # PII scan: mark a flagged file reviewed; download a redacted copy (Kapa::PiiRedactor).
+    put 'files/:id/reviewed' => 'files#reviewed', :as => :file_reviewed
+    get 'files/:id/redacted' => 'files#redacted', :as => :file_redacted
     resources :files, &extra_actions
     resources :forms, &extra_actions
     resources :form_templates, &extra_actions
