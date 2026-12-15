@@ -193,7 +193,7 @@ class Kapa::FilesControllerTest < ActionDispatch::IntegrationTest
   test "show offers the redacted copy only when PII detection is on" do
     file = create_file
     get kapa_file_path(file)
-    assert_select "a#redacted_link"
+    assert_select "ul.dropdown-menu li a#redacted_link"
     Rails.configuration.pii_scan_enabled = false
     get kapa_file_path(file)
     assert_select "a#redacted_link", false

@@ -1,5 +1,6 @@
 <%# Download redacted version (Kapa::FilesControllerBase#redacted), when PII detection is on and the file's type can
-    be redacted. Shown for every such file, not only flagged ones, because the scan can miss. %>
+    be redacted. Shown for every such file, not only flagged ones, because the scan can miss. A button, or with
+    menu: true a dropdown menu item (<li>). %>
 <% if Kapa::PiiDetector.enabled? && Kapa::PiiRedactor.supported?(file.data_content_type) %>
   <% content_for(:head) do %>
     <script type="text/javascript">
@@ -21,7 +22,12 @@
       });
     </script>
   <% end %>
-  <%=button_to_link("Download redacted version", kapa_file_redacted_path(:id => file), :icon => "glyphicon-eye-close", :id => "redacted_link",
-                    "data-confirm" => "Presidio will black out possible Social Security Numbers in a copy of this file. It can miss some. Check every page before using the copy.",
-                    "data-disable-with" => "Generating, this can take up to a minute...") %>
+  <% options = {:id => "redacted_link",
+                "data-confirm" => "Presidio will black out possible Social Security Numbers in a copy of this file. It can miss some. Check every page before using the copy.",
+                "data-disable-with" => "Generating, this can take up to a minute..."} %>
+  <% if local_assigns[:menu] %>
+    <li><%=link_to("Download redacted version", kapa_file_redacted_path(:id => file), options) %></li>
+  <% else %>
+    <%=button_to_link("Download redacted version", kapa_file_redacted_path(:id => file), options.merge(:icon => "glyphicon-eye-close")) %>
+  <% end %>
 <% end %>
