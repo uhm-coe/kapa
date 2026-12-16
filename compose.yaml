@@ -4,7 +4,7 @@ name: kapa-engine
 
 services:
   db:
-    image: mysql:8.0
+    image: kapa-db
     environment:
       MYSQL_ROOT_PASSWORD: admin
     volumes:
@@ -18,7 +18,7 @@ services:
       retries: 20
 
   web:
-    image: kapa-engine-dev
+    image: kapa-web
     build:
       context: provision/docker
       dockerfile: Dockerfile.dev
