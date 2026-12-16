@@ -11,7 +11,7 @@ services:
       - mysql:/var/lib/mysql
       - ./provision/docker/mysql-init.sql:/docker-entrypoint-initdb.d/mysql-init.sql:ro
     ports:
-      - "3307:3306"
+      - "33060:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-padmin"]
       interval: 5s
@@ -29,7 +29,7 @@ services:
       - .:/app
       - bundle:/usr/local/bundle
     ports:
-      - "3001:3000"
+      - "30000:3000"
     depends_on:
       db:
         condition: service_healthy
