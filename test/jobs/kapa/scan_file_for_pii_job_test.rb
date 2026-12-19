@@ -1,34 +1,24 @@
 require "test_helper"
 
-# Kapa::ScanFileForPiiJob records the scan on the file (ssn_scan, status) and emails notifications_email on a hit.
-# Kapa::PiiDetector.scan is stubbed except in the last test, which runs the real scan (skipped without Presidio).
+# Kapa::ScanFileForPiiJob records the scan on the file (ssn_scan, status) and calls notify on a hit, which the app
+# overrides; here notify is replaced to record its calls. Kapa::PiiDetector.scan is stubbed except in the last test,
+# which runs the real scan (skipped without Presidio).
 class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
   FIXTURES = Kapa::Engine.root.join("test/fixtures/files")
-  PROGRAM_EMAIL = "program@example.com"
-  FALLBACK_EMAIL = "help@example.com"
-  SETTINGS = {:pii_scan_enabled => true, :pii_scan_fallback_email => FALLBACK_EMAIL,
-              :pii_uploader_names => {"student" => "the student", "reference" => "a reference"}}
 
   setup do
-    @settings = SETTINGS.keys.to_h { |key| [key, Rails.configuration.try(key)] }
-    SETTINGS.each { |key, value| Rails.configuration.send("#{key}=", value) }
-    @release, ENV["APP_RELEASE"] = ENV["APP_RELEASE"], "live"
-    # The app registers this email; the dummy app has no registry, so create the record here.
-    Kapa::Content.create!(:type => "email", :code => "file_ssn_detected", :title => "Uploaded file may contain an SSN", :active => true,
-                          :subject => "Uploaded file may contain an SSN ({{ student_name }})",
-                          :body => "<p>A file uploaded by {{ uploaded_by }} for {{ student_name }} may contain {{ match_count }} SSN(s)" \
-                                   "{% if pages != blank %}, on page(s) {{ pages }}{% endif %}. {{ scan_note }}</p>" \
-                                   "<p>{{ sis_url }}/kapa/files/{{ file_id }}</p>")
+    @scan_enabled = Rails.configuration.try(:pii_scan_enabled)
+    Rails.configuration.pii_scan_enabled = true
     @person = Kapa::Person.create!(:first_name => "Jane", :last_name => "Sample")
-    @files = []
-    ActionMailer::Base.deliveries.clear
+    @notices = notices = []
+    Kapa::ScanFileForPiiJob.define_method(:notify) { |file, result, context| notices << [file.id, result, context] }
   end
 
   teardown do
-    @settings.each { |key, value| Rails.configuration.send("#{key}=", value) }
-    ENV["APP_RELEASE"] = @release
+    Kapa::ScanFileForPiiJob.remove_method(:notify)
+    Rails.configuration.pii_scan_enabled = @scan_enabled
     FileUtils.rm_rf(File.join(Rails.configuration.attachment_root.to_s, "kapa", "files"))
   end
 
@@ -44,30 +34,47 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     {:count => 0, :max_score => 0, :entities => {}, :pages => [], :ocr => low_quality, :low_quality => low_quality}
   end
 
-  # Runs the job with Kapa::PiiDetector.scan returning result (or raising it), and returns the emails sent.
-  def perform(file, result, replaced = false, notifications_email: nil)
+  # Runs the job with Kapa::PiiDetector.scan returning result (or raising it), and returns the notify calls.
+  def perform(file, result, replaced = false, context: nil)
     scan = result.is_a?(Exception) ? ->(_input) { raise result } : result
-    stub_singleton(Kapa::PiiDetector, :scan, scan) { Kapa::ScanFileForPiiJob.perform_now(file.id, replaced, notifications_email) }
-    ActionMailer::Base.deliveries.dup
+    stub_singleton(Kapa::PiiDetector, :scan, scan) { Kapa::ScanFileForPiiJob.perform_now(file.id, replaced, context) }
+    @notices.dup
   end
 
-  test "a hit records PI and emails notifications_email, with pages and no values" do
+  test "a hit records PI and calls notify with the result and the app's context" do
     file = upload
-    mails = perform(file, hit(count: 2, pages: [1, 3]), notifications_email: PROGRAM_EMAIL)
+    notices = perform(file, hit(count: 2, pages: [1, 3]), context: {:program_id => 7})
     file.reload
     assert_equal "PI", file.status
     assert_equal "Possible SSN", file.status_desc
     assert_equal [2, [1, 3], "scanned"], file.ssn_scan.values_at(:count, :pages, :status)
-    assert_equal [PROGRAM_EMAIL], mails.first.to
-    assert_match "may contain an SSN", mails.first.subject
-    body = mails.first.body.to_s
-    assert_includes body, "on page(s) 1, 3"
-    assert_includes body, "/kapa/files/#{file.to_param}"
-    assert_includes body, "the student"
-    assert_no_match(/\d{3}-\d{2}-\d{4}/, body)
+    assert_equal 1, notices.size
+    file_id, result, context = notices.first
+    assert_equal [file.id, 2, [1, 3]], [file_id, result[:count], result[:pages]]
+    assert_equal({:program_id => 7}, context)
   end
 
-  test "nothing found records NF and sends no email" do
+  test "without a context notify gets an empty hash" do
+    assert_equal({}, perform(upload, hit).first.last)
+  end
+
+  test "a failing notify is logged and does not fail the scan" do
+    Kapa::ScanFileForPiiJob.define_method(:notify) { |*| raise "mail down" }
+    file = upload
+    perform(file, hit)
+    assert_equal "PI", file.reload.status
+  end
+
+  test "the engine's notify only logs" do
+    Kapa::ScanFileForPiiJob.remove_method(:notify)
+    file = upload
+    perform(file, hit)
+    assert_equal "PI", file.reload.status
+  ensure
+    Kapa::ScanFileForPiiJob.define_method(:notify) { |*| }
+  end
+
+  test "nothing found records NF and does not notify" do
     file = upload
     assert_empty perform(file, nothing)
     assert_equal "NF", file.reload.status
@@ -79,21 +86,21 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     assert_equal "RD", file.reload.status
   end
 
-  test "a poor scan with nothing found needs review, without an email" do
+  test "a poor scan with nothing found needs review, without a notice" do
     file = upload
     assert_empty perform(file, nothing(low_quality: true))
     assert_equal "NR", file.reload.status
     assert_equal "needs_review", file.ssn_scan[:status]
   end
 
-  test "a poor scan with a hit is emailed with the scan note" do
+  test "a poor scan with a hit notifies with low_quality" do
     file = upload
-    mails = perform(file, hit(low_quality: true))
+    notices = perform(file, hit(low_quality: true))
     assert_equal "PI", file.reload.status
-    assert_includes mails.first.body.to_s, "poor quality"
+    assert notices.first[1][:low_quality]
   end
 
-  test "an unsupported type records UN without an email" do
+  test "an unsupported type records UN without a notice" do
     file = upload
     file.update_column(:data_content_type, "application/zip")
     assert_empty perform(file, hit)
@@ -108,7 +115,7 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     assert_equal "missing", file.ssn_scan[:reason]
   end
 
-  test "an unavailable scanner records ER without an email" do
+  test "an unavailable scanner records ER without a notice" do
     file = upload
     assert_empty perform(file, Kapa::PiiDetector::Unavailable.new("python missing"))
     assert_equal "ER", file.reload.status
@@ -137,29 +144,6 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     assert_nil scan[:count]
   end
 
-  test "without notifications_email the email goes to pii_scan_fallback_email" do
-    assert_equal [FALLBACK_EMAIL], perform(upload, hit).first.to
-  end
-
-  test "without any address no email is sent" do
-    Rails.configuration.pii_scan_fallback_email = nil
-    file = upload
-    assert_empty perform(file, hit)
-    assert_equal "PI", file.reload.status
-  end
-
-  test "the email names the uploader from pii_uploader_names, or by uploaded_by" do
-    assert_includes perform(upload(uploaded_by: "reference"), hit).first.body.to_s, "a reference"
-    assert_includes perform(upload(uploaded_by: "jdoe"), hit).last.body.to_s, "uploaded by jdoe for"
-  end
-
-  test "beta sends only to the fallback address, naming notifications_email in the subject" do
-    ENV["APP_RELEASE"] = "beta"
-    mail = perform(upload, hit, notifications_email: PROGRAM_EMAIL).first
-    assert_equal [FALLBACK_EMAIL], mail.to
-    assert mail.subject.start_with?("[Beta: for #{PROGRAM_EMAIL}] ")
-  end
-
   test "a scan does not change the file's updated_at" do
     file = upload
     file.update_column(:updated_at, 2.days.ago)
@@ -179,8 +163,8 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     file = upload
     Kapa::ScanFileForPiiJob.queue(file, :replaced => true)
     assert_enqueued_with(:job => Kapa::ScanFileForPiiJob, :args => [file.id, true, nil])
-    Kapa::ScanFileForPiiJob.queue(file, :notifications_email => PROGRAM_EMAIL)
-    assert_enqueued_with(:job => Kapa::ScanFileForPiiJob, :args => [file.id, false, PROGRAM_EMAIL])
+    Kapa::ScanFileForPiiJob.queue(file, :context => {:program_id => 7})
+    assert_enqueued_with(:job => Kapa::ScanFileForPiiJob, :args => [file.id, false, {:program_id => 7}])
     clear_enqueued_jobs
     Rails.configuration.pii_scan_enabled = false
     Kapa::ScanFileForPiiJob.queue(file)
@@ -192,6 +176,6 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     file = upload
     Kapa::ScanFileForPiiJob.perform_now(file.id)
     assert_equal "PI", file.reload.status
-    assert_equal 1, ActionMailer::Base.deliveries.size
+    assert_equal 1, @notices.size
   end
 end

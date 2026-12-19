@@ -124,10 +124,23 @@ KAPA can check files for personal information, such as Social Security Numbers, 
 
 **Scanning uploads** (on with `Rails.configuration.pii_scan_enabled = true`, off by default):
 
-- After an upload, the app calls `Kapa::ScanFileForPiiJob.queue(file, notifications_email: ...)` with the address that should hear about a hit (for example the program's contact). The admin upload (`Kapa::FilesController#create`), a replaced file and `Kapa::ScanPendingFilesJob` pass none, so theirs go to `pii_scan_fallback_email`. The job (`perform_later`) records the result in the file's `status`, a `file_status` property code (`PI` possible SSN, `NR` needs review, `NF` none detected, `RV` reviewed, `RD` redacted, `UN` not scanned, `ER` scan failed, `SC` scanning: set when the scan starts), and in `ssn_scan` (count, pages, ...), and emails `notifications_email` (or `pii_scan_fallback_email`) on a hit. It never changes the file. `Kapa::File#status_desc`, `#ssn_scan` and `#ssn_flagged?` read the result, and `Kapa::File.search` filters by `filter.file_status`.
-- `Kapa::ScanPendingFilesJob` catches up files with no scan, a failed one, or one left on `SC` by a killed process; run it from the app's nightly cron (`runner "Kapa::ScanPendingFilesJob.perform_now"`).
+- After an upload, the app calls `Kapa::ScanFileForPiiJob.queue(file, context: {...})`. `context` is whatever the app needs later to decide whom to tell (for example `{program_id: 1}`); the engine only passes it back to `notify`. The admin upload (`Kapa::FilesController#create`), a replaced file and `Kapa::ScanPendingFilesJob` pass none. The job (`perform_later`) records the result in the file's `status`, a `file_status` property code (`PI` possible SSN, `NR` needs review, `NF` none detected, `RV` reviewed, `RD` redacted, `UN` not scanned, `ER` scan failed, `SC` scanning: set when the scan starts), and in `ssn_scan` (count, pages, ...), and calls `notify(file, result, context)` on a hit. It never changes the file. `Kapa::File#status_desc`, `#ssn_scan` and `#ssn_flagged?` read the result, and `Kapa::File.search` filters by `filter.file_status`.
+- `Kapa::ScanPendingFilesJob` catches up files with no scan, a failed one, or one left on `SC` by a killed process; run it from the app's nightly cron (`runner "Kapa::ScanPendingFilesJob.perform_now"`). After a run that picked up files it calls `notify(summary)` (`{scanned: [file ids], failed: {file id => error message}}`), which only logs; the app overrides `Kapa::ScanPendingFilesJob` (`include Kapa::ScanPendingFilesJobBase`) the same way to send a summary.
 - In the admin, scanned files get a status badge (`kapa/files/_pii_badge`) on the files list and the person page: red for `PI`; yellow for `NR`, `UN`, `ER` and `SC`; green for `NF`, `RV` and `RD`. The file page explains a flag (`_pii_flag`). `PUT /kapa/files/:id/reviewed` marks a flagged file reviewed (update permission). `GET /kapa/files/:id/redacted` sends a redacted copy made during the request (read permission; `_redacted_button`); nothing is stored and the original is unchanged. Replacing a file's data keeps its title and queues a re-scan; a clean one marks it Redacted.
-- The jobs inherit the app's `ApplicationJob`. The app adds the `file_status` property rows, and registers the `file_ssn_detected` email in its content registry (variables: `student_name`, `file_name`, `person_id`, `file_id`, `match_count`, `pages`, `scan_note`, `uploaded_by`). Without that email, scans still run but nobody is notified.
+- The jobs inherit `Kapa::KapaJob` (see "Jobs"). The app adds the `file_status` property rows.
+- **Notifications are the app's.** The engine's `notify` only logs. To send a notice, the app overrides `Kapa::ScanFileForPiiJob` in `app/jobs/kapa/scan_file_for_pii_job.rb`, as with models. `result` has `:count`, `:pages` and `:low_quality`, never the matched values; `context` is `{}` when none was passed. An error in `notify` is logged and does not fail the scan.
+
+```ruby
+class Kapa::ScanFileForPiiJob < Kapa::KapaJob
+  include Kapa::ScanFileForPiiJobBase
+
+  def notify(file, result, context)
+    to = Program.find_by(id: context[:program_id])&.contact_email || "help@example.edu"
+    Kapa::KapaMailer.build_from_content("file_ssn_detected", {to: to},
+      {file_name: file.name, file_id: file.to_param, match_count: result[:count], pages: Array(result[:pages]).join(", ")}).deliver_now
+  end
+end
+```
 
 Requirements on the server (see `provision/docker/Dockerfile.dev`):
 
@@ -147,8 +160,6 @@ Rails.configuration.pii_score_threshold = 0.4           # minimum score for a hi
 Rails.configuration.pii_redact_score_threshold = 0.3    # redaction: lower, an extra box is better than a miss
 Rails.configuration.pii_redact_max_pages = 15           # longer PDFs are redacted by hand
 Rails.configuration.pii_scan_enabled = true                                # scans and redacted copies (default: off)
-Rails.configuration.pii_uploader_names = {"student" => "the student"}       # how the email names these uploaded_by values (default: the value itself)
-Rails.configuration.pii_scan_fallback_email = "help@example.edu"            # gets the email when no notifications_email is given, and every email on beta (default: none)
 Rails.configuration.pii_scan_since = Date.new(2026, 12, 1)                  # the sweep skips older files (default: none, so it backfills)
 Rails.configuration.pii_sweep_limit = 200                                   # files per sweep run
 ```
@@ -215,6 +226,16 @@ rails g kapa:cp views/kapa/layouts/kapa.html.erb
 ## Development
 
 The engine is developed and tested against the dummy app in `test/dummy`. Tests are Minitest integration, controller, and model tests and need a MySQL database.
+
+### Jobs
+
+The engine's jobs inherit `Kapa::KapaJob`, which inherits the app's `ApplicationJob` and includes `Kapa::KapaJobBase`. That logs each run to `log/jobs.log`, emails a failure with its backtrace to `Rails.configuration.job_failure_email` (without it, failures are only logged) and re-raises it, and adds `write_csv(path, rows)` for reports. To give the app's own jobs the same behavior, include it in `ApplicationJob`:
+
+```ruby
+class ApplicationJob < ActiveJob::Base
+  include Kapa::KapaJobBase
+end
+```
 
 ### Docker
 

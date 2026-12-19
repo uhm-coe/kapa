@@ -1,6 +1,7 @@
 require "test_helper"
 
-# Kapa::ScanPendingFilesJob (nightly) scans uploads that have no scan yet or whose scan failed.
+# Kapa::ScanPendingFilesJob (nightly) scans uploads that have no scan yet or whose scan failed, then calls notify with
+# a summary, which the app overrides; here notify is replaced to record its calls.
 class Kapa::ScanPendingFilesJobTest < ActiveSupport::TestCase
   SETTINGS = {:pii_scan_enabled => true, :pii_scan_since => nil, :pii_sweep_limit => nil}
 
@@ -9,9 +10,12 @@ class Kapa::ScanPendingFilesJobTest < ActiveSupport::TestCase
     SETTINGS.each { |key, value| Rails.configuration.send("#{key}=", value) }
     Rails.configuration.pii_scan_since = 1.week.ago
     @person = Kapa::Person.create!(:first_name => "Jane", :last_name => "Sample")
+    @summaries = summaries = []
+    Kapa::ScanPendingFilesJob.define_method(:notify) { |summary| summaries << summary }
   end
 
   teardown do
+    Kapa::ScanPendingFilesJob.remove_method(:notify)
     @settings.each { |key, value| Rails.configuration.send("#{key}=", value) }
   end
 
@@ -56,6 +60,34 @@ class Kapa::ScanPendingFilesJobTest < ActiveSupport::TestCase
   test "goes on with the next file when one fails" do
     first, second = file, file
     assert_includes sweep(raise_for: first.id), second.id
+  end
+
+  test "notifies a summary of scanned and failed files" do
+    first, second = file, file
+    sweep(raise_for: first.id)
+    assert_equal 1, @summaries.size
+    assert_includes @summaries.first[:scanned], second.id
+    assert_not_includes @summaries.first[:scanned], first.id
+    assert_equal({first.id => "boom"}, @summaries.first[:failed])
+  end
+
+  test "does not notify when no file is pending" do
+    sweep
+    assert_empty @summaries
+  end
+
+  test "a failing notify is logged and does not fail the sweep" do
+    Kapa::ScanPendingFilesJob.define_method(:notify) { |*| raise "mail down" }
+    file
+    assert_nothing_raised { sweep }
+  end
+
+  test "the engine's notify only logs" do
+    Kapa::ScanPendingFilesJob.remove_method(:notify)
+    file
+    assert_nothing_raised { sweep }
+  ensure
+    Kapa::ScanPendingFilesJob.define_method(:notify) { |*| }
   end
 
   test "does nothing when PII detection is off" do
