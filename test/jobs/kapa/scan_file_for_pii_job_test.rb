@@ -46,7 +46,7 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     notices = perform(file, hit(count: 2, pages: [1, 3]), context: {:program_id => 7})
     file.reload
     assert_equal "PI", file.status
-    assert_equal "Possible SSN", file.status_desc
+    assert_equal "Possible PII", file.status_desc
     assert_equal [2, [1, 3], "scanned"], file.ssn_scan.values_at(:count, :pages, :status)
     assert_equal 1, notices.size
     file_id, result, context = notices.first

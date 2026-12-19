@@ -1,4 +1,4 @@
-<%# PII scan status of a file (Kapa::ScanFileForPiiJob) as a badge: red for Possible SSN (PI); yellow when the file
+<%# PII scan status of a file (Kapa::ScanFileForPiiJob) as a badge: red for Possible PII (PI); yellow when the file
     could not be fully checked (NR, UN, ER) or is being scanned (SC); green when it is clear (NF, RV, RD).
     Renders nothing for a file never scanned (blank status) or a document that is not a file. %>
 <% if file.is_a?(Kapa::File) && file.status.present? %>
@@ -8,11 +8,7 @@
              when "NF", "RV", "RD" then "label-success"
              else "label-default"
              end %>
-  <% text = case file.status
-            when "PI" then "Possible PI"
-            when "NR" then "Could not fully scan"
-            else file.status_desc
-            end %>
+  <% text = file.status_desc %>
   <% if %w[PI NR NF].include?(file.status) %>
     <span class="label <%=color %>" data-toggle="tooltip" title="Automated check. It may miss things or flag harmless numbers."><%=text %></span>
   <% else %>

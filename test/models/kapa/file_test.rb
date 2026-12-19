@@ -40,7 +40,7 @@ class Kapa::FileTest < ActiveSupport::TestCase
   end
 
   test "status_desc reads the file_status property" do
-    assert_equal "Possible SSN", Kapa::File.new(status: "PI").status_desc
+    assert_equal "Possible PII", Kapa::File.new(status: "PI").status_desc
     assert_equal "Reviewed", Kapa::File.new(status: "RV").status_desc
   end
 

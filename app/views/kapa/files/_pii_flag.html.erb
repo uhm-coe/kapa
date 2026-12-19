@@ -9,12 +9,16 @@
   <% else %>
     The automated check could not read this file reliably (a poor scan or photo). Check it by hand.
   <% end %>
-  <% redacted = render("kapa/files/redacted_button", :file => file, :button_class => "btn-default btn-xs") %>
+  <% redacted = render("kapa/files/redacted_button", :file => file, :button_class => "btn-default btn-sm") %>
   <% if redacted.present? || update? %>
   <div class="text-right" style="margin-top: 10px">
     <%=redacted %>
-    <%=button_to "Mark reviewed", kapa_file_reviewed_path(:id => file), :method => :put, :form => {:style => "display: inline"},
-                 :class => "btn btn-default btn-xs", "data-confirm" => "Mark this file as reviewed? Use this when the file needs no redaction (for example, a false alarm)." if update? %>
+    <% if update? %>
+    <%=button_to kapa_file_reviewed_path(:id => file), :method => :put, :form => {:style => "display: inline"},
+                 :class => "btn btn-default btn-sm", "data-confirm" => "Mark this file as reviewed? Use this when the file needs no redaction (for example, a false alarm)." do %>
+      <span class="glyphicon glyphicon-ok"></span> Mark reviewed
+    <% end %>
+    <% end %>
   </div>
   <% end %>
 </div>

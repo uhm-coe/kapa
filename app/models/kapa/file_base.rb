@@ -55,7 +55,7 @@ module Kapa::FileBase
     deserialize(:ssn_scan)
   end
 
-  # Possible SSN (PI) or a poor scan (NR): flagged until staff mark it reviewed or replace the file.
+  # Possible PII (PI) or a poor scan (NR): flagged until staff mark it reviewed or replace the file.
   def ssn_flagged?
     %w[PI NR].include?(status)
   end
