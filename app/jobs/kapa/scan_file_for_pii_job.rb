@@ -3,7 +3,8 @@
 # redacts the file. Neither the record nor the email holds the matched values. Runs only when PII detection is
 # on (Rails.configuration.pii_scan_enabled). Inherits the app's ApplicationJob (logging, failure notices).
 #   ssn_scan (serialized): status, count, entities, pages, max_score, ocr, ocr_confidence, low_quality, scanned_at
-#   status: file_status code (PI, NR, NF, UN, ER; RD after a replaced file is re-scanned clean)
+#   status: file_status code (PI, NR, NF, UN, ER; RD after a replaced file is re-scanned clean). SC (scanning) while
+#     the scan runs; ER if it raises, so a file is not left on SC.
 # App settings (optional):
 #   pii_scan_fallback_email: gets the email when no notifications_email is given, and every email on beta
 #     (Kapa.beta?). Without it, those emails are not sent.
@@ -25,11 +26,17 @@ class Kapa::ScanFileForPiiJob < ::ApplicationJob
     file = Kapa::File.find_by(:id => file_id)
     return if file.nil?
 
-    result = scan(file)
+    # Not save, here and below: a scan must not change updated_at (the document date) or fail on an old record's validations.
+    file.update_columns(:status => "SC")
+    begin
+      result = scan(file)
+    rescue StandardError
+      file.update_columns(:status => "ER")
+      raise
+    end
     result[:status] = "needs_review" if result[:status] == "scanned" && result[:low_quality] && result[:count].to_i == 0
     file.serialize(:ssn_scan, result.merge(:scanned_at => Time.now))
     file.status = self.class.file_status(result, replaced)
-    # Not save: a scan must not change updated_at (the document date) or fail on an old record's validations.
     file.update_columns(Rails.configuration.serialize_field => file[Rails.configuration.serialize_field], :status => file.status)
     logger.info "File #{file.id}: #{result[:status]}, #{result[:count].to_i} possible SSN(s)"
 

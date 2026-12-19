@@ -1,4 +1,5 @@
-<%# Why a file is flagged by the PII scan (Kapa::ScanFileForPiiJob), with Mark reviewed for users who can update. %>
+<%# Why a file is flagged by the PII scan (Kapa::ScanFileForPiiJob), with Download redacted version and, for users who
+    can update, Mark reviewed below the text. %>
 <% if file.ssn_flagged? %>
 <div class="alert alert-danger" style="margin-top: 15px">
   <% if file.status == "PI" %>
@@ -8,9 +9,13 @@
   <% else %>
     The automated check could not read this file reliably (a poor scan or photo). Check it by hand.
   <% end %>
-  <% if update? %>
-    <%=button_to "Mark reviewed", kapa_file_reviewed_path(:id => file), :method => :put, :form_class => "pull-right",
-                 :class => "btn btn-default btn-xs", "data-confirm" => "Mark this file as reviewed? Use this when the file needs no redaction (for example, a false alarm)." %>
+  <% redacted = render("kapa/files/redacted_button", :file => file, :button_class => "btn-default btn-xs") %>
+  <% if redacted.present? || update? %>
+  <div class="text-right" style="margin-top: 10px">
+    <%=redacted %>
+    <%=button_to "Mark reviewed", kapa_file_reviewed_path(:id => file), :method => :put, :form => {:style => "display: inline"},
+                 :class => "btn btn-default btn-xs", "data-confirm" => "Mark this file as reviewed? Use this when the file needs no redaction (for example, a false alarm)." if update? %>
+  </div>
   <% end %>
 </div>
 <% end %>

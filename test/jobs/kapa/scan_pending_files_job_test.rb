@@ -29,11 +29,12 @@ class Kapa::ScanPendingFilesJobTest < ActiveSupport::TestCase
     scanned
   end
 
-  test "scans unscanned and failed uploads only" do
-    pending, failed, blank = file, file(status: "ER"), file(status: "")
+  test "scans unscanned, failed and unfinished uploads only" do
+    pending, failed, blank, unfinished = file, file(status: "ER"), file(status: ""), file(status: "SC")
     skipped = %w[PI NR NF RV RD UN].map { |status| file(status: status) }
     scanned = sweep
-    assert_equal [pending.id, failed.id, blank.id].sort, (scanned & ([pending, failed, blank] + skipped).map(&:id)).sort
+    picked = [pending, failed, blank, unfinished]
+    assert_equal picked.map(&:id).sort, (scanned & (picked + skipped).map(&:id)).sort
   end
 
   test "scans every uploader's files, staff uploads included" do

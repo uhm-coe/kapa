@@ -57,10 +57,11 @@
            <% @documents.sort_by {|d| d.created_at}.reverse_each do |d| %>
              <tr>
                <td><%=d.document_type%></td>
-               <td><%=d.document_title%> <%=render "kapa/files/pii_badge", :file => d %></td>
+               <td><%=d.document_title%></td>
                <td><%=format_date d.document_date %></td>
                <td><%=d.depts.join(", ") %></td>
-               <td><%=d.status_desc %></td>
+               <% pii_badge = render("kapa/files/pii_badge", :file => d) %>
+               <td><%=pii_badge.present? ? pii_badge : d.status_desc %></td>
                <td class="right"><%=button_to_link "", document_path(d), :icon => "glyphicon-chevron-right", :class => "btn-default btn-xs pull-right", :target => "_blank" %></td>
              </tr>
            <% end %>

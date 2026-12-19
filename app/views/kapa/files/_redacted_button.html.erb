@@ -1,13 +1,16 @@
 <%# Download redacted version (Kapa::FilesControllerBase#redacted), when PII detection is on and the file's type can
     be redacted. Shown for every such file, not only flagged ones, because the scan can miss. A button, or with
-    menu: true a dropdown menu item (<li>). %>
+    menu: true a dropdown menu item (<li>). button_class sets the button's size and placement (default btn-default).
+    It can appear more than once on a page (the menu and the PII alert), so the script is added once. %>
 <% if Kapa::PiiDetector.enabled? && Kapa::PiiRedactor.supported?(file.data_content_type) %>
+  <% unless @redacted_button_script %>
+  <% @redacted_button_script = true %>
   <% content_for(:head) do %>
     <script type="text/javascript">
       // rails-ujs shows "Generating..." while the copy is made. The page does not reload after a download, so the
       // server sets the redaction_done cookie to this click's token, and the button is re-enabled when it appears.
       jQuery(document).ready(function($) {
-        $("#redacted_link").on("click", function() {
+        $(".redacted_link").on("click", function() {
           var link = this, token = String(Date.now());
           link.href = link.href.replace(/([?&])download_token=[^&]*&?/, "$1").replace(/[?&]$/, "") +
                       (link.href.indexOf("?") < 0 ? "?" : "&") + "download_token=" + token;
@@ -22,12 +25,14 @@
       });
     </script>
   <% end %>
-  <% options = {:id => "redacted_link",
+  <% end %>
+  <% options = {:class => "redacted_link",
                 "data-confirm" => "Presidio will black out possible Social Security Numbers in a copy of this file. It can miss some. Check every page before using the copy.",
                 "data-disable-with" => "Generating, this can take up to a minute..."} %>
   <% if local_assigns[:menu] %>
     <li><%=link_to("Download redacted version", kapa_file_redacted_path(:id => file), options) %></li>
   <% else %>
-    <%=button_to_link("Download redacted version", kapa_file_redacted_path(:id => file), options.merge(:icon => "glyphicon-eye-close")) %>
+    <%=button_to_link("Download redacted version", kapa_file_redacted_path(:id => file), options.merge(:icon => "glyphicon-eye-close",
+                       :class => "#{local_assigns[:button_class] || "btn-default"} redacted_link")) %>
   <% end %>
 <% end %>

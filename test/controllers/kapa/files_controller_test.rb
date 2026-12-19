@@ -193,10 +193,10 @@ class Kapa::FilesControllerTest < ActionDispatch::IntegrationTest
   test "show offers the redacted copy only when PII detection is on" do
     file = create_file
     get kapa_file_path(file)
-    assert_select "ul.dropdown-menu li a#redacted_link"
+    assert_select "ul.dropdown-menu li a.redacted_link"
     Rails.configuration.pii_scan_enabled = false
     get kapa_file_path(file)
-    assert_select "a#redacted_link", false
+    assert_select "a.redacted_link", false
   end
 
   test "show explains a flagged file and offers Mark reviewed" do
@@ -207,6 +207,21 @@ class Kapa::FilesControllerTest < ActionDispatch::IntegrationTest
     assert_select "div.alert-danger", text: /on page\(s\) 1, 3/
     assert_includes response.body, "2 possible Social Security Numbers"
     assert_select "form[action='#{kapa_file_reviewed_path(id: file)}']"
+    assert_select "div.alert-danger a.redacted_link[href='#{kapa_file_redacted_path(id: file)}']"
+    assert_equal 1, response.body.scan('$(".redacted_link").on("click"').size
+  end
+
+  test "the person page's PII badge is red, yellow or green by status, and absent before a scan" do
+    file = create_file
+    {"PI" => "label-danger", "NR" => "label-warning", "UN" => "label-warning", "ER" => "label-warning",
+     "SC" => "label-warning", "NF" => "label-success", "RV" => "label-success", "RD" => "label-success"}.each do |status, color|
+      file.update_column(:status, status)
+      get kapa_person_path(@person)
+      assert_select "td span.label.#{color}", {count: 1}, "#{status} should be #{color}"
+    end
+    file.update_column(:status, nil)
+    get kapa_person_path(@person)
+    assert_select "td span.label", false
   end
 
   test "redacted of an unsupported type redirects with a notice" do

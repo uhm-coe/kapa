@@ -44,8 +44,8 @@ module Kapa::FileBase
   end
 
   # Status of the last PII scan, set by the host app's scan job: a file_status property code, such as
-  # PI (possible SSN), NR (needs review), NF (none detected), RV (reviewed), RD (redacted), UN (not scanned)
-  # or ER (scan failed). See README.md, "PII Detection".
+  # PI (possible SSN), NR (needs review), NF (none detected), RV (reviewed), RD (redacted), UN (not scanned),
+  # ER (scan failed) or SC (scanning). See README.md, "PII Detection".
   def status_desc
     self.desc_of(:status, :property => :file_status)
   end

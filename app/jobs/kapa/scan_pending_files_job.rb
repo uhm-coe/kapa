@@ -1,6 +1,7 @@
 # Catch-up for the PII scan, for the app's nightly cron (e.g. runner "Kapa::ScanPendingFilesJob.perform_now").
 # Scans uploads with no scan yet (blank status: the job queued at upload was lost, e.g. the server restarted)
-# or whose scan failed (ER). Files staff have reviewed (RV) or replaced (RD) are never picked up. Runs only when
+# or whose scan failed (ER) or never finished (SC: the process was killed mid-scan; a scan running at that moment
+# is scanned twice). Files staff have reviewed (RV) or replaced (RD) are never picked up. Runs only when
 # PII detection is on (Rails.configuration.pii_scan_enabled).
 # App settings (optional):
 #   pii_scan_since: only files created on or after this date (an earlier date backfills older uploads).
@@ -11,7 +12,7 @@ class Kapa::ScanPendingFilesJob < ::ApplicationJob
 
   def perform
     return unless Kapa::PiiDetector.enabled?
-    files = Kapa::File.where(:active => true).where("files.status IS NULL OR files.status IN ('', 'ER')")
+    files = Kapa::File.where(:active => true).where("files.status IS NULL OR files.status IN ('', 'ER', 'SC')")
     files = files.where(:archived_at => nil) if Kapa::File.column_names.include?("archived_at")  # an app's column
     since = Rails.configuration.try(:pii_scan_since)
     files = files.where("files.created_at >= ?", since) if since

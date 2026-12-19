@@ -19,3 +19,4 @@ nbproject/*
 .vagrant*
 .project
 .loadpath
+.claude

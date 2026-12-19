@@ -114,6 +114,20 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     assert_equal "ER", file.reload.status
   end
 
+  test "the file is SC (scanning) while the scan runs" do
+    file = upload
+    during = nil
+    perform(file, ->(_input) { during = Kapa::File.find(file.id).status; nothing })
+    assert_equal "SC", during
+    assert_equal "NF", file.reload.status
+  end
+
+  test "an unexpected error records ER, not SC, and is raised" do
+    file = upload
+    assert_raises(RuntimeError) { perform(file, RuntimeError.new("boom")) }
+    assert_equal "ER", file.reload.status
+  end
+
   test "a re-scan replaces the previous result" do
     file = upload
     perform(file, hit)
