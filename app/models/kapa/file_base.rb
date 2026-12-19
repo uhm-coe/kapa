@@ -49,7 +49,7 @@ module Kapa::FileBase
 
   # Status of the last PII scan, set by Kapa::ScanFileForPiiJob: a scan_status property code, such as
   # PI (possible PII), NR (needs review), NF (none detected), RV (reviewed), RD (redacted), UN (not scanned),
-  # ER (scan failed) or SC (scanning). See README.md, "PII Detection".
+  # ER (scan failed) or SC (scanning). See CONFIGURATION.md, "PII Detection".
   def scan_status_desc
     self.desc_of(:scan_status)
   end

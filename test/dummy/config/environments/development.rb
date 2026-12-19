@@ -59,6 +59,6 @@ Rails.application.configure do
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
 
-  # PII detection (README.md, "PII Detection"). The Docker image has Presidio in /opt/presidio.
+  # PII detection (CONFIGURATION.md, "PII Detection"). The Docker image has Presidio in /opt/presidio.
   config.pii_scan_enabled = true
 end

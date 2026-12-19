@@ -5,7 +5,7 @@
 #   python3 test/fixtures/files/generate.py [--samples]
 #
 # Runs with the system python3, which has WeasyPrint (apt) and Pillow. All names are invented and all
-# numbers are made up. See README.md, "PII detection".
+# numbers are made up. See CONFIGURATION.md, "PII Detection".
 import argparse, base64, io, os, random, zipfile
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from weasyprint import HTML

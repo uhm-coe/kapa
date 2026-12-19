@@ -2,7 +2,7 @@ require "open3"
 
 # Scans text or page images for PII (SSNs by default) with Presidio, by running pii_scan.py (next to this
 # file) with the /opt/presidio virtualenv's python. Input comes from Kapa::FileTextExtractor.prepare.
-# Nothing leaves the server, and the result never holds the matched values. See README.md, "PII detection".
+# Nothing leaves the server, and the result never holds the matched values. See CONFIGURATION.md, "PII Detection".
 # App settings (optional): pii_python (default /opt/presidio/bin/python), pii_entities (default "US_SSN";
 # any Presidio entity types, comma separated), pii_score_threshold (default 0.4), pii_scan_enabled (default false).
 module Kapa::PiiDetector

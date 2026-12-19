@@ -5,7 +5,7 @@
 #   scan_status: a scan_status property code (PI, NR, NF, UN, ER; RD after a replaced file is re-scanned clean). SC (scanning) while
 #     the scan runs; ER if it raises, so a file is not left on SC.
 # On a hit it calls notify(file, result, context), which only logs. The app sends its notice by overriding notify in
-# its own Kapa::ScanFileForPiiJob (see README.md, "PII Detection").
+# its own Kapa::ScanFileForPiiJob (see CONFIGURATION.md, "PII Detection").
 module Kapa::ScanFileForPiiJobBase
   extend ActiveSupport::Concern
 
