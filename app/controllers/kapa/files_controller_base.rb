@@ -45,7 +45,7 @@ module Kapa::FilesControllerBase
       @file.name = params[:file][:name].presence || @file.name_was
       @file.uploaded_by = @current_user.uid
       @file.dept = @current_user.primary_dept
-      @file.status = nil
+      @file.scan_status = nil
       @file.serialize(:ssn_scan, {})
     end
 
@@ -162,7 +162,7 @@ module Kapa::FilesControllerBase
     @file = Kapa::File.find(params[:id])
     if @file.ssn_flagged?
       @file.update_serialized_attributes(:ssn_scan, :reviewed_by => @current_user.uid, :reviewed_at => Time.now)
-      @file.update_columns(:status => "RV", Rails.configuration.serialize_field => @file[Rails.configuration.serialize_field])
+      @file.update_columns(:scan_status => "RV", Rails.configuration.serialize_field => @file[Rails.configuration.serialize_field])
       flash[:notice] = "The file was marked as reviewed."
     end
     redirect_to kapa_file_path(:id => @file)

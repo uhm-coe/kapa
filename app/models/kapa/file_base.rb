@@ -43,11 +43,15 @@ module Kapa::FileBase
     data_file_size
   end
 
-  # Status of the last PII scan, set by the host app's scan job: a file_status property code, such as
-  # PI (possible SSN), NR (needs review), NF (none detected), RV (reviewed), RD (redacted), UN (not scanned),
-  # ER (scan failed) or SC (scanning). See README.md, "PII Detection".
   def status_desc
-    self.desc_of(:status, :property => :file_status)
+    self.desc_of(:status)
+  end
+
+  # Status of the last PII scan, set by Kapa::ScanFileForPiiJob: a scan_status property code, such as
+  # PI (possible PII), NR (needs review), NF (none detected), RV (reviewed), RD (redacted), UN (not scanned),
+  # ER (scan failed) or SC (scanning). See README.md, "PII Detection".
+  def scan_status_desc
+    self.desc_of(:scan_status)
   end
 
   # The last PII scan (serialized): status, count, pages, low_quality, scanned_at, reviewed_by, ...
@@ -57,7 +61,7 @@ module Kapa::FileBase
 
   # Possible PII (PI) or a poor scan (NR): flagged until staff mark it reviewed or replace the file.
   def ssn_flagged?
-    %w[PI NR].include?(status)
+    %w[PI NR].include?(scan_status)
   end
   
   class_methods do
@@ -65,7 +69,7 @@ module Kapa::FileBase
       filter = options[:filter].is_a?(Hash) ? OpenStruct.new(options[:filter]) : options[:filter]
       files = Kapa::File.eager_load({:users => :person}, :person).where(:active => true).order("files.created_at DESC")
       files = files.column_matches("name" => filter.name) if filter.name.present?
-      files = files.where(:status => filter.file_status) if filter.file_status.present?
+      files = files.where(:scan_status => filter.scan_status) if filter.scan_status.present?
 
       case filter.user.access_scope(:kapa_files)
         when 30

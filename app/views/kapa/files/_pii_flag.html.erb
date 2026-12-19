@@ -2,7 +2,7 @@
     can update, Mark reviewed below the text. %>
 <% if file.ssn_flagged? %>
 <div class="alert alert-danger" style="margin-top: 15px">
-  <% if file.status == "PI" %>
+  <% if file.scan_status == "PI" %>
     An automated check found <%=pluralize(file.ssn_scan[:count], "possible Social Security Number") %>
     <%="on page(s) #{Array(file.ssn_scan[:pages]).join(", ")}" if file.ssn_scan[:pages].present? %>.
     It can be wrong both ways: check the whole file<%=" (the scan was of poor quality, so there may be more)" if file.ssn_scan[:low_quality] %>.

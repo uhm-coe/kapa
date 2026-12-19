@@ -120,14 +120,14 @@ class Kapa::FilesControllerTest < ActionDispatch::IntegrationTest
 
   test "replace file keeps the title, resets the PII scan, and queues a re-scan" do
     file = create_file
-    file.update!(status: "PI")
+    file.update!(scan_status: "PI")
     file.update_serialized_attributes!(:ssn_scan, count: 1)
     patch kapa_file_path(file), params: { file: { data: fixture_file_upload("text_no_ssn.pdf", "application/pdf") } }
     file.reload
     assert_equal "Sample", file.name
     assert_equal "text_no_ssn.pdf", file.data_file_name
     assert_equal "admin", file.uploaded_by
-    assert_nil file.status
+    assert_nil file.scan_status
     assert_equal({}, file.ssn_scan)
     assert_equal file_fixture("text_no_ssn.pdf").binread, File.binread(file.data.path)
     assert_enqueued_with(job: Kapa::ScanFileForPiiJob, args: [file.id, true, nil])
@@ -148,38 +148,38 @@ class Kapa::FilesControllerTest < ActionDispatch::IntegrationTest
 
   test "editing without a new file keeps the PII scan" do
     file = create_file
-    file.update!(status: "PI")
+    file.update!(scan_status: "PI")
     patch kapa_file_path(file), params: { file: { name: "Renamed" } }
-    assert_equal "PI", file.reload.status
+    assert_equal "PI", file.reload.scan_status
     assert_no_enqueued_jobs
   end
 
   test "reviewed marks a flagged file RV and records who" do
     file = create_file
-    file.update!(status: "PI")
+    file.update!(scan_status: "PI")
     file.update_serialized_attributes!(:ssn_scan, count: 1)
     put kapa_file_reviewed_path(id: file)
     assert_redirected_to kapa_file_path(id: file)
     file.reload
-    assert_equal "RV", file.status
+    assert_equal "RV", file.scan_status
     assert_equal "admin", file.ssn_scan[:reviewed_by]
     assert_equal 1, file.ssn_scan[:count]
   end
 
   test "reviewed leaves a file that is not flagged alone" do
     file = create_file
-    file.update!(status: "NF")
+    file.update!(scan_status: "NF")
     put kapa_file_reviewed_path(id: file)
-    assert_equal "NF", file.reload.status
+    assert_equal "NF", file.reload.scan_status
   end
 
   test "reviewed needs update permission" do
     file = create_file
-    file.update!(status: "PI")
+    file.update!(scan_status: "PI")
     log_in(create_user(uid: "nobody", role: "None"))
     put kapa_file_reviewed_path(id: file)
     assert_redirected_to kapa_error_path
-    assert_equal "PI", file.reload.status
+    assert_equal "PI", file.reload.scan_status
   end
 
   test "redacted redirects when PII detection is off" do
@@ -201,7 +201,7 @@ class Kapa::FilesControllerTest < ActionDispatch::IntegrationTest
 
   test "show explains a flagged file and offers Mark reviewed" do
     file = create_file
-    file.update!(status: "PI")
+    file.update!(scan_status: "PI")
     file.update_serialized_attributes!(:ssn_scan, count: 2, pages: [1, 3])
     get kapa_file_path(file)
     assert_select "div.alert-danger", text: /on page\(s\) 1, 3/
@@ -215,11 +215,11 @@ class Kapa::FilesControllerTest < ActionDispatch::IntegrationTest
     file = create_file
     {"PI" => "label-danger", "NR" => "label-warning", "UN" => "label-warning", "ER" => "label-warning",
      "SC" => "label-warning", "NF" => "label-success", "RV" => "label-success", "RD" => "label-success"}.each do |status, color|
-      file.update_column(:status, status)
+      file.update_column(:scan_status, status)
       get kapa_person_path(@person)
       assert_select "td span.label.#{color}", {count: 1}, "#{status} should be #{color}"
     end
-    file.update_column(:status, nil)
+    file.update_column(:scan_status, nil)
     get kapa_person_path(@person)
     assert_select "td span.label", false
   end

@@ -20,8 +20,8 @@ class Kapa::ScanPendingFilesJobTest < ActiveSupport::TestCase
   end
 
   # A file row without an attachment: the sweep only selects ids (the scan job is stubbed).
-  def file(status: nil, uploaded_by: "student", created_at: Time.now, **attributes)
-    @person.files.create!({:name => "doc", :uploaded_by => uploaded_by, :status => status, :active => true}.merge(attributes))
+  def file(scan_status: nil, uploaded_by: "student", created_at: Time.now, **attributes)
+    @person.files.create!({:name => "doc", :uploaded_by => uploaded_by, :scan_status => scan_status, :active => true}.merge(attributes))
            .tap { |f| f.update_column(:created_at, created_at) }
   end
 
@@ -34,8 +34,8 @@ class Kapa::ScanPendingFilesJobTest < ActiveSupport::TestCase
   end
 
   test "scans unscanned, failed and unfinished uploads only" do
-    pending, failed, blank, unfinished = file, file(status: "ER"), file(status: ""), file(status: "SC")
-    skipped = %w[PI NR NF RV RD UN].map { |status| file(status: status) }
+    pending, failed, blank, unfinished = file, file(scan_status: "ER"), file(scan_status: ""), file(scan_status: "SC")
+    skipped = %w[PI NR NF RV RD UN].map { |scan_status| file(scan_status: scan_status) }
     scanned = sweep
     picked = [pending, failed, blank, unfinished]
     assert_equal picked.map(&:id).sort, (scanned & (picked + skipped).map(&:id)).sort

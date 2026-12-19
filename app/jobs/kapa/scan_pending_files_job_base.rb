@@ -1,5 +1,5 @@
 # Catch-up for the PII scan, for the app's nightly cron (e.g. runner "Kapa::ScanPendingFilesJob.perform_now").
-# Scans uploads with no scan yet (blank status: the job queued at upload was lost, e.g. the server restarted)
+# Scans uploads with no scan yet (blank scan_status: the job queued at upload was lost, e.g. the server restarted)
 # or whose scan failed (ER) or never finished (SC: the process was killed mid-scan; a scan running at that moment
 # is scanned twice). Files staff have reviewed (RV) or replaced (RD) are never picked up. Runs only when
 # PII detection is on (Rails.configuration.pii_scan_enabled).
@@ -14,7 +14,7 @@ module Kapa::ScanPendingFilesJobBase
 
   def perform
     return unless Kapa::PiiDetector.enabled?
-    files = Kapa::File.where(:active => true).where("files.status IS NULL OR files.status IN ('', 'ER', 'SC')")
+    files = Kapa::File.where(:active => true).where("files.scan_status IS NULL OR files.scan_status IN ('', 'ER', 'SC')")
     files = files.where(:archived_at => nil) if Kapa::File.column_names.include?("archived_at")  # an app's column
     since = Rails.configuration.try(:pii_scan_since)
     files = files.where("files.created_at >= ?", since) if since
@@ -39,7 +39,7 @@ module Kapa::ScanPendingFilesJobBase
   end
 
   # Called after a run that picked up files. summary: {:scanned => [file ids], :failed => {file id => error message}}.
-  # The files' status holds each result (e.g. Kapa::File.where(:id => summary[:scanned], :status => "PI")). The app
+  # The files' scan_status holds each result (e.g. Kapa::File.where(:id => summary[:scanned], :scan_status => "PI")). The app
   # overrides it to send a summary.
   def notify(summary)
     logger.info "SSN scan sweep: #{summary[:scanned].size} scanned, #{summary[:failed].size} failed"

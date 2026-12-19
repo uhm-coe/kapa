@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_18_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_000001) do
   create_table "contents", id: :integer, charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.boolean "active", default: true
     t.text "body"
@@ -44,6 +44,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_18_000002) do
     t.text "note"
     t.integer "person_id"
     t.string "public", default: "N"
+    t.string "scan_status"
     t.string "status"
     t.string "type"
     t.datetime "updated_at", precision: nil
@@ -51,6 +52,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_18_000002) do
     t.integer "user_id"
     t.text "yml"
     t.index ["person_id"], name: "index_files_on_person_id"
+    t.index ["scan_status"], name: "index_files_on_scan_status"
   end
 
   create_table "form_template_fields", id: :integer, charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Kapa::ScanFileForPiiJob records the scan on the file (ssn_scan, status) and calls notify on a hit, which the app
+# Kapa::ScanFileForPiiJob records the scan on the file (ssn_scan, scan_status) and calls notify on a hit, which the app
 # overrides; here notify is replaced to record its calls. Kapa::PiiDetector.scan is stubbed except in the last test,
 # which runs the real scan (skipped without Presidio).
 class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
@@ -45,8 +45,8 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     file = upload
     notices = perform(file, hit(count: 2, pages: [1, 3]), context: {:program_id => 7})
     file.reload
-    assert_equal "PI", file.status
-    assert_equal "Possible PII", file.status_desc
+    assert_equal "PI", file.scan_status
+    assert_equal "Possible PII", file.scan_status_desc
     assert_equal [2, [1, 3], "scanned"], file.ssn_scan.values_at(:count, :pages, :status)
     assert_equal 1, notices.size
     file_id, result, context = notices.first
@@ -62,14 +62,14 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     Kapa::ScanFileForPiiJob.define_method(:notify) { |*| raise "mail down" }
     file = upload
     perform(file, hit)
-    assert_equal "PI", file.reload.status
+    assert_equal "PI", file.reload.scan_status
   end
 
   test "the engine's notify only logs" do
     Kapa::ScanFileForPiiJob.remove_method(:notify)
     file = upload
     perform(file, hit)
-    assert_equal "PI", file.reload.status
+    assert_equal "PI", file.reload.scan_status
   ensure
     Kapa::ScanFileForPiiJob.define_method(:notify) { |*| }
   end
@@ -77,26 +77,26 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
   test "nothing found records NF and does not notify" do
     file = upload
     assert_empty perform(file, nothing)
-    assert_equal "NF", file.reload.status
+    assert_equal "NF", file.reload.scan_status
   end
 
   test "a replaced file that scans clean records RD" do
     file = upload
     perform(file, nothing, true)
-    assert_equal "RD", file.reload.status
+    assert_equal "RD", file.reload.scan_status
   end
 
   test "a poor scan with nothing found needs review, without a notice" do
     file = upload
     assert_empty perform(file, nothing(low_quality: true))
-    assert_equal "NR", file.reload.status
+    assert_equal "NR", file.reload.scan_status
     assert_equal "needs_review", file.ssn_scan[:status]
   end
 
   test "a poor scan with a hit notifies with low_quality" do
     file = upload
     notices = perform(file, hit(low_quality: true))
-    assert_equal "PI", file.reload.status
+    assert_equal "PI", file.reload.scan_status
     assert notices.first[1][:low_quality]
   end
 
@@ -104,35 +104,35 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     file = upload
     file.update_column(:data_content_type, "application/zip")
     assert_empty perform(file, hit)
-    assert_equal "UN", file.reload.status
+    assert_equal "UN", file.reload.scan_status
   end
 
   test "a file missing from the attachment store records UN" do
     file = upload
     File.delete(file.data.path)
     perform(file, hit)
-    assert_equal "UN", file.reload.status
+    assert_equal "UN", file.reload.scan_status
     assert_equal "missing", file.ssn_scan[:reason]
   end
 
   test "an unavailable scanner records ER without a notice" do
     file = upload
     assert_empty perform(file, Kapa::PiiDetector::Unavailable.new("python missing"))
-    assert_equal "ER", file.reload.status
+    assert_equal "ER", file.reload.scan_status
   end
 
   test "the file is SC (scanning) while the scan runs" do
     file = upload
     during = nil
-    perform(file, ->(_input) { during = Kapa::File.find(file.id).status; nothing })
+    perform(file, ->(_input) { during = Kapa::File.find(file.id).scan_status; nothing })
     assert_equal "SC", during
-    assert_equal "NF", file.reload.status
+    assert_equal "NF", file.reload.scan_status
   end
 
   test "an unexpected error records ER, not SC, and is raised" do
     file = upload
     assert_raises(RuntimeError) { perform(file, RuntimeError.new("boom")) }
-    assert_equal "ER", file.reload.status
+    assert_equal "ER", file.reload.scan_status
   end
 
   test "a re-scan replaces the previous result" do
@@ -156,7 +156,7 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     Rails.configuration.pii_scan_enabled = false
     file = upload
     assert_empty perform(file, hit)
-    assert_nil file.reload.status
+    assert_nil file.reload.scan_status
   end
 
   test "queue queues a scan only when PII detection is on" do
@@ -175,7 +175,7 @@ class Kapa::ScanFileForPiiJobTest < ActiveSupport::TestCase
     skip "Presidio is not installed (#{Kapa::PiiDetector.python})" unless File.executable?(Kapa::PiiDetector.python)
     file = upload
     Kapa::ScanFileForPiiJob.perform_now(file.id)
-    assert_equal "PI", file.reload.status
+    assert_equal "PI", file.reload.scan_status
     assert_equal 1, @notices.size
   end
 end

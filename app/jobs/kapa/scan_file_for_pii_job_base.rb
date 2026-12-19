@@ -2,7 +2,7 @@
 # the file. The system only flags: it never changes, blocks or redacts the file. Neither the record nor the
 # notification holds the matched values. Runs only when PII detection is on (Rails.configuration.pii_scan_enabled).
 #   ssn_scan (serialized): status, count, entities, pages, max_score, ocr, ocr_confidence, low_quality, scanned_at
-#   status: file_status code (PI, NR, NF, UN, ER; RD after a replaced file is re-scanned clean). SC (scanning) while
+#   scan_status: a scan_status property code (PI, NR, NF, UN, ER; RD after a replaced file is re-scanned clean). SC (scanning) while
 #     the scan runs; ER if it raises, so a file is not left on SC.
 # On a hit it calls notify(file, result, context), which only logs. The app sends its notice by overriding notify in
 # its own Kapa::ScanFileForPiiJob (see README.md, "PII Detection").
@@ -17,7 +17,7 @@ module Kapa::ScanFileForPiiJobBase
       perform_later(file.id, replaced, context.presence) if Kapa::PiiDetector.enabled? && file&.id
     end
 
-    def file_status(result, replaced = false)
+    def scan_status(result, replaced = false)
       case result[:status]
       when "unsupported" then "UN"
       when "error" then "ER"
@@ -33,17 +33,17 @@ module Kapa::ScanFileForPiiJobBase
     return if file.nil?
 
     # Not save, here and below: a scan must not change updated_at (the document date) or fail on an old record's validations.
-    file.update_columns(:status => "SC")
+    file.update_columns(:scan_status => "SC")
     begin
       result = scan(file)
     rescue StandardError
-      file.update_columns(:status => "ER")
+      file.update_columns(:scan_status => "ER")
       raise
     end
     result[:status] = "needs_review" if result[:status] == "scanned" && result[:low_quality] && result[:count].to_i == 0
     file.serialize(:ssn_scan, result.merge(:scanned_at => Time.now))
-    file.status = self.class.file_status(result, replaced)
-    file.update_columns(Rails.configuration.serialize_field => file[Rails.configuration.serialize_field], :status => file.status)
+    file.scan_status = self.class.scan_status(result, replaced)
+    file.update_columns(Rails.configuration.serialize_field => file[Rails.configuration.serialize_field], :scan_status => file.scan_status)
     logger.info "File #{file.id}: #{result[:status]}, #{result[:count].to_i} possible SSN(s)"
 
     return unless result[:count].to_i > 0
@@ -55,7 +55,7 @@ module Kapa::ScanFileForPiiJobBase
     end
   end
 
-  # Called when a scan finds a possible SSN (file.status is PI). The app overrides it to send its notice; result has
+  # Called when a scan finds a possible SSN (file.scan_status is PI). The app overrides it to send its notice; result has
   # :count, :pages and :low_quality (never the matched values), and context is what the app passed to queue.
   def notify(file, result, context)
     logger.warn "File #{file.id}: possible SSN, but the app sends no notification (override Kapa::ScanFileForPiiJob#notify)"

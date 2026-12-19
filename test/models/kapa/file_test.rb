@@ -39,15 +39,15 @@ class Kapa::FileTest < ActiveSupport::TestCase
     assert_equal "Sample", file.document_title
   end
 
-  test "status_desc reads the file_status property" do
-    assert_equal "Possible PII", Kapa::File.new(status: "PI").status_desc
-    assert_equal "Reviewed", Kapa::File.new(status: "RV").status_desc
+  test "scan_status_desc reads the scan_status property" do
+    assert_equal "Possible PII", Kapa::File.new(scan_status: "PI").scan_status_desc
+    assert_equal "Reviewed", Kapa::File.new(scan_status: "RV").scan_status_desc
   end
 
   test "ssn_flagged? for possible SSN and needs review only" do
-    assert Kapa::File.new(status: "PI").ssn_flagged?
-    assert Kapa::File.new(status: "NR").ssn_flagged?
-    %w[NF RV RD UN ER].push(nil).each { |status| assert_not Kapa::File.new(status: status).ssn_flagged? }
+    assert Kapa::File.new(scan_status: "PI").ssn_flagged?
+    assert Kapa::File.new(scan_status: "NR").ssn_flagged?
+    %w[NF RV RD UN ER].push(nil).each { |status| assert_not Kapa::File.new(scan_status: status).ssn_flagged? }
   end
 
   test "ssn_scan holds the last scan" do
@@ -57,13 +57,13 @@ class Kapa::FileTest < ActiveSupport::TestCase
     assert_equal [1, 3], file.reload.ssn_scan[:pages]
   end
 
-  test "search filters by file_status" do
-    flagged = Kapa::File.create!(name: "Flagged", status: "PI", data: file_fixture("sample.pdf").open)
-    clean = Kapa::File.create!(name: "Clean", status: "NF", data: file_fixture("sample.pdf").open)
+  test "search filters by scan_status" do
+    flagged = Kapa::File.create!(name: "Flagged", scan_status: "PI", data: file_fixture("sample.pdf").open)
+    clean = Kapa::File.create!(name: "Clean", scan_status: "NF", data: file_fixture("sample.pdf").open)
     user = Kapa::User.find_by!(uid: "admin")
-    found = Kapa::File.search(filter: {user: user, file_status: "PI"})
+    found = Kapa::File.search(filter: {user: user, scan_status: "PI"})
     assert_includes found, flagged
     assert_not_includes found, clean
-    assert_includes Kapa::File.search(filter: {user: user, file_status: ""}), clean
+    assert_includes Kapa::File.search(filter: {user: user, scan_status: ""}), clean
   end
 end

@@ -60,8 +60,7 @@
                <td><%=d.document_title%></td>
                <td><%=format_date d.document_date %></td>
                <td><%=d.depts.join(", ") %></td>
-               <% pii_badge = render("kapa/files/pii_badge", :file => d) %>
-               <td><%=pii_badge.present? ? pii_badge : d.status_desc %></td>
+               <td><%=d.status_desc %> <%=render "kapa/files/pii_badge", :file => d %></td>
                <td class="right"><%=button_to_link "", document_path(d), :icon => "glyphicon-chevron-right", :class => "btn-default btn-xs pull-right", :target => "_blank" %></td>
              </tr>
            <% end %>
