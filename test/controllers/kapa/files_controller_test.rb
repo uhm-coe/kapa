@@ -224,6 +224,42 @@ class Kapa::FilesControllerTest < ActionDispatch::IntegrationTest
     assert_select "td span.label", false
   end
 
+  test "the files list and the person page do not link to an archived file" do
+    file = create_file
+    file.update_column(:archived_at, Time.now)
+    get kapa_files_path, params: { filter: { name: "", scan_status: "" } }  # the search filter is kept between tests
+    assert_select "a[href='#{kapa_file_path(id: file)}']", false
+    assert_select "a[title='This file has been archived']"
+    get kapa_person_path(@person)
+    assert_select "a[href='#{kapa_file_path(id: file)}']", false
+    assert_select "a[title='This file has been archived']"
+  end
+
+  test "an archived file cannot be viewed, downloaded or changed" do
+    file = create_file
+    file.update_column(:archived_at, Time.now)
+    get kapa_file_path(file)
+    assert_redirected_to kapa_error_path
+    assert_equal "This file has been archived and is no longer available.", flash[:alert]
+    get kapa_file_path(file, format: :file)
+    assert_redirected_to kapa_error_path
+    get kapa_file_redacted_path(id: file)
+    assert_redirected_to kapa_error_path
+    put kapa_file_reviewed_path(id: file)
+    assert_redirected_to kapa_error_path
+    patch kapa_file_path(file), params: { file: { name: "Renamed" } }
+    assert_redirected_to kapa_error_path
+    assert_equal "Sample", file.reload.name
+  end
+
+  test "an archived file can still be deleted" do
+    file = create_file
+    file.update_column(:archived_at, Time.now)
+    assert_difference("Kapa::File.count", -1) do
+      delete kapa_file_path(file)
+    end
+  end
+
   test "redacted of an unsupported type redirects with a notice" do
     file = create_file
     file.update_column(:data_content_type, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")

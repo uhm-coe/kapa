@@ -44,6 +44,11 @@ class Kapa::FileTest < ActiveSupport::TestCase
     assert_equal "Reviewed", Kapa::File.new(scan_status: "RV").scan_status_desc
   end
 
+  test "archived? when archived_at is set" do
+    assert Kapa::File.new(archived_at: Time.now).archived?
+    assert_not Kapa::File.new.archived?
+  end
+
   test "ssn_flagged? for possible SSN and needs review only" do
     assert Kapa::File.new(scan_status: "PI").ssn_flagged?
     assert Kapa::File.new(scan_status: "NR").ssn_flagged?

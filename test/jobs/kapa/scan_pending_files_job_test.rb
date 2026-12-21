@@ -46,6 +46,11 @@ class Kapa::ScanPendingFilesJobTest < ActiveSupport::TestCase
     assert_equal files.map(&:id), sweep & files.map(&:id)
   end
 
+  test "skips archived files" do
+    archived = file(archived_at: Time.now)
+    assert_not_includes sweep, archived.id
+  end
+
   test "skips inactive files and files from before pii_scan_since" do
     files = [file(active: false), file(created_at: 1.month.ago)]
     assert_empty sweep & files.map(&:id)

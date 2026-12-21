@@ -55,6 +55,18 @@ class ApplicationJob < ActiveJob::Base
 end
 ```
 
+### Archiving files
+
+`Kapa::ArchiveFilesJob` archives files uploaded more than `archive_files_after` ago by setting their `archived_at`. The file's data stays on disk; the files list and the person page show "This file has been archived" instead of a link (`Kapa::File#archived?`), and the PII sweep skips archived files. Run it from the app's nightly cron:
+
+```ruby
+runner "Kapa::ArchiveFilesJob.perform_now"
+```
+
+```ruby
+Rails.configuration.archive_files_after = 10.years  # default
+```
+
 ## PII Detection
 
 KAPA can check uploaded files for personal information, such as Social Security Numbers, with [Presidio](https://github.com/data-privacy-stack/presidio), and make redacted copies. Everything runs on the server: text and images never leave it, and results hold counts and page numbers, never the matched values. Detection is pattern-based and can be wrong both ways, so treat a result as "may contain". It is off by default.

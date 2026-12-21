@@ -42,7 +42,13 @@
         <td><%=format_date file.updated_at %></td>
         <td><%=file.depts_desc %></td>
         <td><%=file.status_desc %> <%=render "kapa/files/pii_badge", :file => file %></td>
-        <td class="right"><%=button_to_link "", {:action => :show, :id => file}, :icon => "glyphicon-chevron-right", :class => "btn-default btn-xs pull-right", :target => "_blank"%></td>
+        <td class="right">
+        <% if file.archived? %>
+          <%=tooltip("This file has been archived")%>
+        <% else %>
+          <%=button_to_link "", {:action => :show, :id => file}, :icon => "glyphicon-chevron-right", :class => "btn-default btn-xs pull-right", :target => "_blank"%>
+        <% end %>
+        </td>
       </tr>
     <% end %>
     </tbody>

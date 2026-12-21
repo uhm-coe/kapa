@@ -15,7 +15,7 @@ module Kapa::ScanPendingFilesJobBase
   def perform
     return unless Kapa::PiiDetector.enabled?
     files = Kapa::File.where(:active => true).where("files.scan_status IS NULL OR files.scan_status IN ('', 'ER', 'SC')")
-    files = files.where(:archived_at => nil) if Kapa::File.column_names.include?("archived_at")  # an app's column
+    files = files.where(:archived_at => nil)
     since = Rails.configuration.try(:pii_scan_since)
     files = files.where("files.created_at >= ?", since) if since
     ids = files.order(:id).limit(Rails.configuration.try(:pii_sweep_limit) || 200).pluck(:id)

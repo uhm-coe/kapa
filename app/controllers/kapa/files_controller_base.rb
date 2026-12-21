@@ -6,6 +6,7 @@ module Kapa::FilesControllerBase
     # validate_permission only covers the standard actions.
     before_action -> { require_permission(:read?) }, :only => :redacted
     before_action -> { require_permission(:update?) }, :only => :reviewed
+    before_action :deny_archived_file, :only => [:show, :update, :reviewed, :redacted]
   end
 
   def index
@@ -200,6 +201,15 @@ module Kapa::FilesControllerBase
   end
 
   private
+
+  # Archived files (Kapa::ArchiveFilesJob) cannot be viewed, downloaded or changed, even from a direct link.
+  # They can still be deleted.
+  def deny_archived_file
+    if Kapa::File.find(params[:id]).archived?
+      flash[:alert] = "This file has been archived and is no longer available."
+      redirect_to(kapa_error_path)
+    end
+  end
 
   def require_permission(permission)
     unless send(permission)

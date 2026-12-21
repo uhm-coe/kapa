@@ -59,6 +59,11 @@ module Kapa::FileBase
     deserialize(:ssn_scan)
   end
 
+  # Archived by Kapa::ArchiveFilesJob: the admin pages no longer link to the file.
+  def archived?
+    archived_at.present?
+  end
+
   # Possible PII (PI) or a poor scan (NR): flagged until staff mark it reviewed or replace the file.
   def ssn_flagged?
     %w[PI NR].include?(scan_status)
