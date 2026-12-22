@@ -83,7 +83,7 @@ Built-in pivot table and C3 chart support for building tabular and visual report
 
 ## Configuration
 
-Settings are `Rails.configuration` options in `config/initializers/kapa.rb` (created by `rails g kapa:install`) and the app's other initializers. See [CONFIGURATION.md](CONFIGURATION.md) for the optional features:
+Settings are `Rails.configuration` options. `rails g kapa:install` creates `config/initializers/kapa.rb` (core settings and the admin UI) and one file per topic in `config/initializers/kapa/`: `users.rb` (users and roles), `authentication.rb` (Authlogic, CAS, LDAP), `files.rb` (attachments, PII detection, PDF) and `mail.rb`. Optional settings are listed there, commented out with their defaults. See [CONFIGURATION.md](CONFIGURATION.md) for the optional features:
 
 - **LDAP:** authentication and person lookup against your directory
 - **Jobs:** logging and failure emails for background jobs

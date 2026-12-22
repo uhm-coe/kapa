@@ -1,6 +1,6 @@
 # KAPA Configuration
 
-KAPA is configured with `Rails.configuration` settings in the app's initializers. `rails g kapa:install` creates `config/initializers/kapa.rb` with the core settings (permissions, routes, pagination); the options below are added as needed, usually in their own initializer.
+KAPA is configured with `Rails.configuration` settings in the app's initializers. `rails g kapa:install` creates `config/initializers/kapa.rb` (core settings, then the admin UI) and one file per topic in `config/initializers/kapa/`: `users.rb` (users and roles), `authentication.rb` (Authlogic, CAS, LDAP), `files.rb` (attachments, PII detection, PDF) and `mail.rb`. Optional settings are in those files, commented out with their defaults; the sections below explain them.
 
 - [LDAP](#ldap)
 - [Jobs](#jobs)

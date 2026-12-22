@@ -7,7 +7,7 @@ class Kapa::InstallGenerator < Rails::Generators::Base
     puts "Installing initializers..."
 
     copy_from_dummy("config/initializers/kapa.rb")
-    copy_from_dummy("config/initializers/kapa_services.rb")
+    directory("test/dummy/config/initializers/kapa", "#{Rails.root}/config/initializers/kapa")
   end
 
   def install_locale

@@ -1,4 +1,8 @@
 # Be sure to restart your server when you modify this file.
+# KAPA settings. This file has the core settings and the admin UI; the other topics are in config/initializers/kapa/
+# (users and roles, authentication, files, mail). See CONFIGURATION.md.
+
+### Core
 
 # Location of your public key to encrypt database fields
 Rails.configuration.public_key = "#{Rails.root}/config/kapa.pub"
@@ -7,16 +11,7 @@ Rails.configuration.public_key = "#{Rails.root}/config/kapa.pub"
 Rails.configuration.regex_id_number = '^[\d]{8}$' # Exactly 8 digits
 Rails.configuration.regex_email = '^[A-Z0-9_%+-]+@hawaii.edu$'
 
-# Default items per page on list views
-Rails.configuration.items_per_page = 20
-
-# Selections for pagination on list views
-Rails.configuration.items_per_page_selections = [10, 20, 30, 40, 50]
-
-# Configure bootswatch theme (Run rake tmp:cache:clear after updating this)
-Rails.configuration.theme = "spacelab"
-
-# Available routes
+# Available routes (each needs a role permission in kapa/users.rb; Admin and None get them all)
 Rails.configuration.available_routes = %w{
   kapa_persons
   kapa_files
@@ -31,6 +26,26 @@ Rails.configuration.available_routes = %w{
   kapa_terms
 }
 
+# A field used for serializing data
+Rails.configuration.serialize_field = :yml
+
+# Staff-editable contents (Kapa::Content: emails and PDFs) by type and code (default: none)
+# Rails.configuration.contents = YAML.load_file(Rails.root.join("config/contents_metadata.yml")).transform_values do |entries|
+#   entries.transform_values { |entry| entry.transform_keys(&:to_sym) }
+# end
+
+# Gets an email with the backtrace when a job fails (default: failures are only logged)
+# Rails.configuration.job_failure_email = "help@example.edu"
+
+### Admin UI
+
+# Default items per page on list views
+Rails.configuration.items_per_page = 20
+
+# Selections for pagination on list views
+Rails.configuration.items_per_page_selections = [10, 20, 30, 40, 50]
+
+# Default list filter
 Rails.configuration.filter_defaults = {
    :key => "",
    :active => 1,
@@ -40,8 +55,11 @@ Rails.configuration.filter_defaults = {
    :per_page => Rails.configuration.items_per_page
 }
 
-# Set timezone
-Rails.configuration.time_zone = 'Hawaii'
+# Save user filter to the user model instead of the session (default: off)
+# Rails.configuration.filter_save = true
+
+# Configure bootswatch theme (Run rake tmp:cache:clear after updating this)
+Rails.configuration.theme = "spacelab"
 
 # Bootstrap form helpers (form-controls and labels are automatically defined for the helpers listed below)
 Rails.configuration.form_helpers = %w{
@@ -59,61 +77,20 @@ Rails.configuration.form_helpers = %w{
   telephone_field
   time_field
   url_field
-  week_field      
+  week_field
   file_field
   text_area
-  date_picker 
+  date_picker
   datetime_picker
-  time_picker 
+  time_picker
   select
-  person_select 
+  person_select
   content_select
   model_select
   property_select
-  term_select
-  program_select
   history_select
-  user_select 
+  user_select
   check_box
-  radio_button 
+  radio_button
   static
-}
-
-# A field used for serializing data
-Rails.configuration.serialize_field = :yml
-
-#Location of attachment files
-Rails.configuration.attachment_root = Rails.env.production? ? "/srv/attachments" : Rails.root.join("tmp/attachments")
-
-#Allowed content types
-Rails.configuration.attachment_content_types = ["application/pdf", "application/x-pdf", "audio/mpeg", "image/gif", "image/jpeg", "image/png", "text/plain"]
-
-# Directory structure of attachment files
-Paperclip::Attachment.default_options[:path] = "#{Rails.configuration.attachment_root}/:class/:attachment/:id_partition/:style.:extension"
-
-#Authlogic configuration
-Rails.configuration.acts_as_authentic_options = {}
-
-# Define default user levels and scopes
-Rails.configuration.user_levels = [["No Access", "0"], ["Read", "10"], ["Write", "20"], ["Manage", "30"]]
-Rails.configuration.user_scopes = [["Assigned records", "10"], ["Assigned or Dept records", "20"], ["All records", "30"]]
-Rails.configuration.user_status = [["No Access", "0"],["Active Guest" , "10"],["Active User" , "30"], ["Active User (Overridden)" , "40"]]
-Rails.configuration.user_categories = [["LDAP", "ldap"],["Local" , "local"]]
-
-# Define user roles (permissions to each kapa controller)
-# R = Read (index and show)
-# U = Update
-# C = Create
-# D = Destroy
-# I = Import
-# E = Export
-# M = Manage
-Rails.configuration.roles = {}
-Rails.configuration.roles["Admin"] = Rails.configuration.available_routes.each_with_object({}) {|route, permission|
-  permission["#{route}"] = 'RUCDIEM'
-  permission["#{route}_scope"] = '30'
-}
-Rails.configuration.roles["None"] = Rails.configuration.available_routes.each_with_object({}) {|route, permission|
-  permission["#{route}"] = ''
-  permission["#{route}_scope"] = '0'
 }
